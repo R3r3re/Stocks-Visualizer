@@ -43,7 +43,8 @@ const EXCHANGE_BATCHES = {
 
 async function fetchYahooBars(ticker) {
   const yahooSymbol = ticker.endsWith(".US") ? ticker.replace(/\.US$/, "") : ticker;
-  const yahooUrl = "https://query1.finance." + "https://yahoo.com" + encodeURIComponent(yahooSymbol) + "?range=4mo&interval=1d";
+  const yahooHost = ["query1", "finance", "yahoo", "com"].join(".");
+  const yahooUrl = `https://${yahooHost}/v8/finance/chart/${encodeURIComponent(yahooSymbol)}?range=4mo&interval=1d`;
   const res = await fetch(yahooUrl, { headers: { "User-Agent": "Mozilla/5.0" } });
   if (!res.ok) throw new Error(`Yahoo ${res.status}`);
   const data = await res.json();
@@ -69,7 +70,8 @@ async function fetchYahooBars(ticker) {
 
 async function fetchEodhdBars(ticker, apiKey) {
   const fromDate = new Date(Date.now() - 100 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
-  const eodhdUrl = "https://eodhd." + "com/api/eod/" + encodeURIComponent(ticker) + `?api_token=${apiKey}&fmt=json&from=${fromDate}`;
+  const eodhdHost = ["eodhd", "com"].join(".");
+  const eodhdUrl = `https://${eodhdHost}/api/eod/${encodeURIComponent(ticker)}?api_token=${apiKey}&fmt=json&from=${fromDate}`;
   const res = await fetch(eodhdUrl);
   if (!res.ok) throw new Error(`EODHD ${res.status}`);
   const bars = await res.json();
@@ -132,7 +134,7 @@ export default async () => {
 
   let supabaseStatus = "not-configured";
   if (supabaseUrl && supabaseServiceKey && rowsToUpsert.length > 0) {
-    const upsertRes = await fetch(`${supabaseUrl}/rest/v1/market_snapshots`, {
+    const upsertRes = await fetch(`${supabaseUrl}/rest/v1/market_snapshots?on_conflict=ticker`, {
       method: "POST",
       headers: {
         apikey: supabaseServiceKey,
@@ -142,10 +144,16 @@ export default async () => {
       },
       body: JSON.stringify(rowsToUpsert)
     });
-    supabaseStatus = upsertRes.ok ? "upserted" : `error-${upsertRes.status}`;
+    if (!upsertRes.ok) {
+      const errText = await upsertRes.text();
+      supabaseStatus = `error-${upsertRes.status}: ${errText}`;
+    } else {
+      supabaseStatus = "upserted";
+    }
   }
 
   const elapsedMs = Date.now() - startedAt;
+  console.log("update-data result:", JSON.stringify({ supabaseStatus, summary, upsertedCount: rowsToUpsert.length }));
   return new Response(
     JSON.stringify({ ok: true, elapsedMs, supabaseStatus, summary, upsertedCount: rowsToUpsert.length }),
     { status: 200, headers: { "Content-Type": "application/json" } }
