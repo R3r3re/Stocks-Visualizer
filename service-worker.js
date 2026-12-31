@@ -1,4 +1,4 @@
-const CACHE_STATIC = "entryviz-static-v1";
+const CACHE_STATIC = "entryviz-static-v3";
 const CACHE_DYNAMIC = "entryviz-dynamic-v1";
 
 const STATIC_ASSETS = [
