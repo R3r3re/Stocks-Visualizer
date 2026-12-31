@@ -7,17 +7,38 @@ const EXCHANGE_BATCHES = {
   US: [
     { ticker: "NVDA.US", name: "NVIDIA Corp.", currency: "$", dividendYieldPct: 0.03 },
     { ticker: "AAPL.US", name: "Apple Inc.", currency: "$", dividendYieldPct: 0.44 },
-    { ticker: "MSFT.US", name: "Microsoft Corp.", currency: "$", dividendYieldPct: 0.72 }
+    { ticker: "MSFT.US", name: "Microsoft Corp.", currency: "$", dividendYieldPct: 0.72 },
+    { ticker: "GOOGL.US", name: "Alphabet Inc.", currency: "$", dividendYieldPct: 0.42 },
+    { ticker: "AMZN.US", name: "Amazon.com Inc.", currency: "$", dividendYieldPct: 0.00 },
+    { ticker: "META.US", name: "Meta Platforms", currency: "$", dividendYieldPct: 0.34 },
+    { ticker: "TSM.US", name: "TSMC (ADR)", currency: "$", dividendYieldPct: 1.35 },
+    { ticker: "AVGO.US", name: "Broadcom Inc.", currency: "$", dividendYieldPct: 1.15 },
+    { ticker: "AMD.US", name: "AMD", currency: "$", dividendYieldPct: 0.00 },
+    { ticker: "JPM.US", name: "JPMorgan Chase", currency: "$", dividendYieldPct: 2.15 }
   ],
   SGX: [
     { ticker: "D05.SI", name: "DBS Group", currency: "S$", dividendYieldPct: 5.10 },
     { ticker: "O39.SI", name: "OCBC Bank", currency: "S$", dividendYieldPct: 5.35 },
-    { ticker: "A17U.SI", name: "CapitaLand Ascendas REIT", currency: "S$", dividendYieldPct: 5.65 }
+    { ticker: "U11.SI", name: "UOB", currency: "S$", dividendYieldPct: 5.15 },
+    { ticker: "A17U.SI", name: "CapitaLand Ascendas REIT", currency: "S$", dividendYieldPct: 5.65 },
+    { ticker: "C38U.SI", name: "CapitaLand Int. Comm. Trust", currency: "S$", dividendYieldPct: 5.30 },
+    { ticker: "Z74.SI", name: "Singtel", currency: "S$", dividendYieldPct: 4.85 },
+    { ticker: "C6L.SI", name: "Singapore Airlines", currency: "S$", dividendYieldPct: 5.90 },
+    { ticker: "S68.SI", name: "SGX Group", currency: "S$", dividendYieldPct: 3.10 },
+    { ticker: "BN4.SI", name: "Keppel Ltd", currency: "S$", dividendYieldPct: 4.95 },
+    { ticker: "U96.SI", name: "Sembcorp Industries", currency: "S$", dividendYieldPct: 2.65 }
   ],
   BURSA: [
     { ticker: "1155.KL", name: "Maybank", currency: "RM", dividendYieldPct: 5.80 },
     { ticker: "5347.KL", name: "Tenaga Nasional", currency: "RM", dividendYieldPct: 3.40 },
-    { ticker: "1295.KL", name: "Public Bank", currency: "RM", dividendYieldPct: 4.45 }
+    { ticker: "1295.KL", name: "Public Bank", currency: "RM", dividendYieldPct: 4.45 },
+    { ticker: "1023.KL", name: "CIMB Group", currency: "RM", dividendYieldPct: 5.20 },
+    { ticker: "5225.KL", name: "IHH Healthcare", currency: "RM", dividendYieldPct: 1.50 },
+    { ticker: "4707.KL", name: "Nestlé (Malaysia)", currency: "RM", dividendYieldPct: 2.75 },
+    { ticker: "5183.KL", name: "Petronas Chemicals", currency: "RM", dividendYieldPct: 3.10 },
+    { ticker: "6012.KL", name: "Maxis Bhd", currency: "RM", dividendYieldPct: 4.55 },
+    { ticker: "5296.KL", name: "MR DIY Group", currency: "RM", dividendYieldPct: 2.20 },
+    { ticker: "1082.KL", name: "Hong Leong Bank", currency: "RM", dividendYieldPct: 3.35 }
   ]
 };
 
