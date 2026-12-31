@@ -774,20 +774,6 @@
           }
         }
       });
-        options: {
-          responsive: true,
-          maintainAspectRatio: false,
-          interaction: { mode: "index", intersect: false },
-          plugins: {
-            legend: { display: false },
-            tooltip: { callbacks: { label: ctx => `${ctx.dataset.label}: ${stock.currency}${Number(ctx.parsed.y).toFixed(2)}` } }
-          },
-          scales: {
-            x: { ticks: { color: "#64748b", maxTicksLimit: 10 }, grid: { color: "rgba(51,65,85,0.25)" } },
-            y: { ticks: { color: "#94a3b8", callback: v => `${stock.currency}${Number(v).toFixed(2)}` }, grid: { color: "rgba(51,65,85,0.35)" } }
-          }
-        }
-      });
 
       const barColors = series.volumes.map((v, i) => {
         if (evalRes.entryMarkers[i] !== null) return "#34d399";
@@ -819,22 +805,23 @@
       btn.addEventListener("click", () => {
         document.querySelectorAll(".market-pill").forEach(b => {
           b.classList.remove("bg-sky-600", "text-white");
-          b.classList.add("bg-slate-800", "text-slate-300");
+          b.classList.add("bg-slate-100", "text-slate-700", "dark:bg-slate-800", "dark:text-slate-300");
         });
-        btn.classList.remove("bg-slate-800", "text-slate-300");
+        btn.classList.remove("bg-slate-100", "text-slate-700", "dark:bg-slate-800", "dark:text-slate-300");
         btn.classList.add("bg-sky-600", "text-white");
         activeMarket = btn.dataset.market;
         renderAll();
       });
     });
 
-    document.querySelectorAll(".scenario-btn").forEach(btn => {
+
+       document.querySelectorAll(".scenario-btn").forEach(btn => {
       btn.addEventListener("click", () => {
         document.querySelectorAll(".scenario-btn").forEach(b => {
           b.classList.remove("bg-sky-600", "text-white");
-          b.classList.add("bg-slate-800", "text-slate-300");
+          b.classList.add("bg-slate-100", "text-slate-700", "dark:bg-slate-800", "dark:text-slate-300");
         });
-        btn.classList.remove("bg-slate-800", "text-slate-300");
+        btn.classList.remove("bg-slate-100", "text-slate-700", "dark:bg-slate-800", "dark:text-slate-300");
         btn.classList.add("bg-sky-600", "text-white");
         scenarioOverride = btn.dataset.scenario;
         renderAll();
