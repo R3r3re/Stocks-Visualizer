@@ -5,7 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>Stock Technical Entry Visualizer (US • SGX • Bursa)</title>
   <link rel="manifest" href="/manifest.json" />
-  <meta name="theme-color" content="#ffffff" />
+  <meta name="theme-color" media="(prefers-color-scheme: light)" content="#ffffff" />
+  <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#020617" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   <meta name="apple-mobile-web-app-title" content="EntryViz" />
@@ -15,14 +16,15 @@
     @media (max-width: 768px) { input, select { font-size: 16px !important; } }
   </style>
   <script>
+    window.tailwind = { config: { darkMode: "media" } };
     document.write('<scr' + 'ipt src="https://cdn.' + 'tailwindcss.com"></scr' + 'ipt>');
     document.write('<scr' + 'ipt src="https://cdn.' + 'jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></scr' + 'ipt>');
   </script>
 </head>
 
-<body class="bg-slate-950 text-slate-100 min-h-screen antialiased selection:bg-sky-500 selection:text-white">
+<body class="bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 min-h-screen antialiased transition-colors">
 
-  <header class="border-b border-slate-800 bg-slate-900/90 sticky top-0 z-30 backdrop-blur">
+  <header class="border-b border-slate-800 bg-white/95 dark:bg-white/95 dark:bg-white/95 dark:bg-slate-900/90 sticky top-0 z-30 backdrop-blur">
     <div class="max-w-7xl mx-auto px-4 py-3 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
       <div>
         <div class="flex flex-wrap items-center gap-2">
@@ -197,7 +199,7 @@
         ["bg-slate-950/70", "bg-slate-50"],
         ["bg-slate-950/60", "bg-slate-100"],
         ["bg-slate-950", "bg-slate-50"],
-        ["bg-slate-900/90", "bg-white/95"],
+        ["bg-white/95 dark:bg-white/95 dark:bg-white/95 dark:bg-slate-900/90", "bg-white/95"],
         ["bg-slate-900", "bg-white"],
         ["bg-slate-800", "bg-slate-100"],
         ["border-slate-800", "border-slate-200"],
@@ -429,10 +431,10 @@
     }
 
     function verdictBadgeClasses(verdict) {
-      if (verdict === "STRONG BUY") return "bg-emerald-500/20 text-emerald-300 border border-emerald-500/40";
-      if (verdict === "BUY") return "bg-sky-500/20 text-sky-300 border border-sky-500/40";
-      if (verdict === "WATCH") return "bg-amber-500/20 text-amber-300 border border-amber-500/40";
-      return "bg-rose-500/20 text-rose-300 border border-rose-500/40";
+      if (verdict === "STRONG BUY") return "bg-emerald-50 text-emerald-700 border border-emerald-200 dark:bg-emerald-500/20 dark:text-emerald-300 dark:border-emerald-500/40";
+      if (verdict === "BUY") return "bg-sky-50 text-sky-700 border border-sky-200 dark:bg-sky-500/20 dark:text-sky-300 dark:border-sky-500/40";
+      if (verdict === "WATCH") return "bg-amber-50 text-amber-700 border border-amber-200 dark:bg-amber-500/20 dark:text-amber-300 dark:border-amber-500/40";
+      return "bg-rose-50 text-rose-700 border border-rose-200 dark:bg-rose-500/20 dark:text-rose-300 dark:border-rose-500/40";
     }
 
     function formatRelativeTimestamp(isoString) {
@@ -659,13 +661,13 @@
       document.getElementById("kpiSetupLabel").textContent = evalRes.setup;
 
       document.getElementById("ruleChecklist").innerHTML = evalRes.checklist.map(item => `
-        <li class="flex items-start gap-2.5 p-2 rounded-lg bg-slate-950/70 border border-slate-800/80">
-          <span class="mt-0.5 px-1.5 py-0.5 rounded text-[10px] font-bold ${item.pass ? "bg-emerald-500/20 text-emerald-300" : "bg-rose-500/20 text-rose-300"}">
+        <li class="flex items-start gap-2.5 p-2.5 rounded-lg bg-slate-50 dark:bg-slate-900/80 border border-slate-200 dark:border-slate-800">
+          <span class="mt-0.5 px-1.5 py-0.5 rounded text-[10px] font-bold ${item.pass ? "bg-emerald-100 text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300" : "bg-rose-100 text-rose-700 dark:bg-rose-500/20 dark:text-rose-300"}">
             ${item.pass ? "PASS" : "FAIL"}
           </span>
           <div>
-            <div class="font-semibold text-slate-200">${item.label}</div>
-            <div class="text-slate-400 text-[11px]">${item.detail}</div>
+            <div class="font-semibold text-slate-900 dark:text-slate-100">${item.label}</div>
+            <div class="text-slate-500 dark:text-slate-400 text-[11px]">${item.detail}</div>
           </div>
         </li>
       `).join("");
@@ -673,40 +675,43 @@
       document.getElementById("chartHeaderTitle").textContent = `${activeStock.ticker} (${activeStock.market}) — ${series.mode}`;
       renderCharts(activeStock, series, evalRes);
 
+      const rankMap = { "STRONG BUY": 1, "BUY": 2, "WATCH": 3, "AVOID": 4 };
       const evaluatedRows = filteredStocks.map(st => {
         const stSeries = generateSeries(st, st.ticker === activeTicker ? scenarioOverride : "AUTO");
         const stEval = evaluateStock(st, stSeries, rules);
         return { st, stEval };
-      }).filter(row => !buyOnlyFilter || row.stEval.verdict === "STRONG BUY" || row.stEval.verdict === "BUY");
+      })
+      .filter(row => !buyOnlyFilter || row.stEval.verdict === "STRONG BUY" || row.stEval.verdict === "BUY")
+      .sort((a, b) => rankMap[a.stEval.verdict] - rankMap[b.stEval.verdict] || b.stEval.volRatio - a.stEval.volRatio);
 
       document.getElementById("tableCountBadge").textContent = `Showing ${evaluatedRows.length} of ${filteredStocks.length}`;
       document.getElementById("compareTableBody").innerHTML = evaluatedRows.map(({ st, stEval }) => {
         const isSelected = st.ticker === activeTicker;
         return `
-          <tr data-ticker="${st.ticker}" class="cursor-pointer transition ${isSelected ? "bg-sky-50" : "hover:bg-slate-50"}">
-            <td class="py-2.5 px-4 font-bold text-slate-900">
+          <tr data-ticker="${st.ticker}" class="cursor-pointer transition ${isSelected ? "bg-sky-50/80 dark:bg-sky-950/50" : "hover:bg-slate-50 dark:hover:bg-slate-900/60"}">
+            <td class="py-3 px-4 font-bold text-slate-900 dark:text-white">
               ${st.ticker}
-              ${st.isCustom ? `<span class="ml-1 px-1.5 py-0.5 text-[10px] rounded bg-purple-500/20 text-purple-300 border border-purple-500/40">CUSTOM</span>` : ""}
-              <span class="font-normal text-slate-400 ml-1">${st.name}</span>
+              ${st.isCustom ? `<span class="ml-1 px-1.5 py-0.5 text-[10px] rounded bg-purple-100 text-purple-700 dark:bg-purple-500/20 dark:text-purple-300">CUSTOM</span>` : ""}
+              <div class="font-normal text-[11px] text-slate-500 dark:text-slate-400">${st.name}</div>
             </td>
-            <td class="py-2.5 px-4 text-slate-300">${st.market}</td>
-            <td class="py-2.5 px-4 text-right font-mono">${st.currency}${stEval.close.toFixed(2)}</td>
-            <td class="py-2.5 px-4 text-right font-mono text-emerald-300">${st.currency}${stEval.techEntryRef.toFixed(2)}</td>
-            <td class="py-2.5 px-4 text-right font-mono text-sky-300">${st.currency}${stEval.techTargetRef.toFixed(2)}</td>
-            <td class="py-2.5 px-4 text-right font-mono text-rose-300">${st.currency}${stEval.techCutOffRef.toFixed(2)}</td>
-            <td class="py-2.5 px-4 text-right font-mono">${stEval.volRatio.toFixed(2)}x</td>
-            <td class="py-2.5 px-4">
-              <span class="px-2 py-0.5 rounded text-[11px] font-semibold ${stEval.liquidityPass ? "bg-emerald-500/15 text-emerald-300" : "bg-rose-500/15 text-rose-300"}">
+            <td class="py-3 px-4 text-slate-600 dark:text-slate-300 font-medium">${st.market}</td>
+            <td class="py-3 px-4 text-right font-mono font-semibold text-slate-900 dark:text-white">${st.currency}${stEval.close.toFixed(2)}</td>
+            <td class="py-3 px-4 text-right font-mono font-medium text-emerald-600 dark:text-emerald-300">${st.currency}${stEval.techEntryRef.toFixed(2)}</td>
+            <td class="py-3 px-4 text-right font-mono font-medium text-sky-600 dark:text-sky-300">${st.currency}${stEval.techTargetRef.toFixed(2)}</td>
+            <td class="py-3 px-4 text-right font-mono font-medium text-rose-600 dark:text-rose-300">${st.currency}${stEval.techCutOffRef.toFixed(2)}</td>
+            <td class="py-3 px-4 text-right font-mono font-semibold text-slate-800 dark:text-slate-200">${stEval.volRatio.toFixed(2)}x</td>
+            <td class="py-3 px-4">
+              <span class="px-2 py-0.5 rounded text-[11px] font-semibold ${stEval.liquidityPass ? "bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300" : "bg-rose-50 text-rose-700 dark:bg-rose-500/15 dark:text-rose-300"}">
                 ${stEval.liquidityPass ? "PASS" : "FAIL"}
               </span>
             </td>
-            <td class="py-2.5 px-4">
-              <span class="px-2 py-0.5 rounded text-[11px] font-bold ${verdictBadgeClasses(stEval.verdict)}">${stEval.verdict}</span>
+            <td class="py-3 px-4">
+              <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold ${verdictBadgeClasses(stEval.verdict)}">${stEval.verdict}</span>
             </td>
-            <td class="py-2.5 px-4 text-right">
+            <td class="py-3 px-4 text-right">
               ${st.isCustom
-                ? `<button data-delete-ticker="${st.ticker}" title="Delete custom ticker" class="px-2 py-0.5 rounded text-[11px] font-bold bg-rose-500/20 hover:bg-rose-500/40 text-rose-300 border border-rose-500/40">✕</button>`
-                : `<span class="text-[10px] text-slate-500">Default</span>`}
+                ? `<button data-delete-ticker="${st.ticker}" title="Delete custom ticker" class="px-2 py-0.5 rounded text-[11px] font-bold bg-rose-50 text-rose-600 border border-rose-200 dark:bg-rose-500/20 dark:text-rose-300">✕</button>`
+                : `<span class="text-[11px] text-slate-400">Default</span>`}
             </td>
           </tr>
         `;
@@ -723,6 +728,10 @@
       if (priceChartInstance) priceChartInstance.destroy();
       if (volumeChartInstance) volumeChartInstance.destroy();
 
+      const isDark = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
+      const closeStroke = isDark ? "#f8fafc" : "#0f172a";
+      const gridStroke = isDark ? "rgba(51,65,85,0.35)" : "rgba(203,213,225,0.55)";
+      const tickStroke = isDark ? "#94a3b8" : "#475569";
       const cutOffLine = series.closes.map(() => Number(evalRes.techCutOffRef.toFixed(2)));
       const targetLine = series.closes.map(() => Number(evalRes.techTargetRef.toFixed(2)));
 
@@ -839,6 +848,10 @@
     });
 
     document.getElementById("refreshFeedBtn").addEventListener("click", () => syncFromNetlifyFunctions(false));
+
+    if (window.matchMedia) {
+      window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => renderAll());
+    }
 
     if ("serviceWorker" in navigator) {
       window.addEventListener("load", () => {
