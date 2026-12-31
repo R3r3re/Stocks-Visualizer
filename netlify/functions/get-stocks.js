@@ -47,127 +47,52 @@ function normalizeTicker(raw, marketHint = "US") {
   return `${upper}.US`;
 }
 
-function buildSingleDemoStock(item, idx = 0) {
-  const base = item.market === "US" ? 180 + idx * 45 : item.market === "SGX" ? 15 + idx * 5 : 8 + idx * 2;
-  const closes = Array.from({ length: 60 }, (_, d) =>
-    Number((base * (0.9 + (d / 60) * 0.14 + Math.sin(d / 4) * 0.01)).toFixed(2))
-  );
-  const volumes = Array.from({ length: 60 }, (_, d) =>
-    d === 59 ? 3200000 : 1800000 + (d % 5) * 90000
-  );
+async function fetchYahooBars(ticker) {
+  const yahooSymbol = ticker.endsWith(".US") ? ticker.replace(/\.US$/, "") : ticker;
+  const endpoint = `https://yahoo.com{encodeURIComponent(yahooSymbol)}?range=4mo&interval=1d`;
+  const res = await fetch(endpoint, { headers: { "User-Agent": "Mozilla/5.0" } });
+  if (!res.ok) throw new Error(`Yahoo HTTP ${res.status} for ${yahooSymbol}`);
+  const data = await res.json();
+  const result = data?.chart?.result?.[0];
+  const timestamps = result?.timestamp || [];
+  const quote = result?.indicators?.quote?.[0] || {};
+  const paired = timestamps
+    .map((ts, i) => ({
+      date: new Date(ts * 1000).toISOString().slice(0, 10),
+      close: quote.close?.[i],
+      volume: quote.volume?.[i] || 0
+    }))
+    .filter((b) => typeof b.close === "number" && !Number.isNaN(b.close))
+    .slice(-60);
+
+  if (paired.length < 25) throw new Error(`Insufficient bars for ${yahooSymbol}`);
   return {
-    ...item,
-    source: "demo",
-    closes,
-    volumes,
-    dividendYieldPct: item.market === "US" ? 0.65 : 4.85,
-    updatedAt: null
+    source: "live-yahoo",
+    dates: paired.map((b) => b.date),
+    closes: paired.map((b) => Number(b.close.toFixed(4))),
+    volumes: paired.map((b) => Number(b.volume))
   };
 }
 
-function buildDemoPayload(list) {
-  return list.map((item, idx) => buildSingleDemoStock(item, idx));
-}
-
-async function fetchFromEODHD(ticker, apiKey, fromDate) {
-  if (!apiKey) throw new Error("EODHD_API_KEY not configured");
-  const endpoint = `https://eodhd.com/api/eod/${encodeURIComponent(ticker)}?api_token=${apiKey}&fmt=json&from=${fromDate}`;
+async function fetchEodhdBars(ticker, apiKey) {
+  const fromDate = new Date(Date.now() - 100 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+  const endpoint = `https://eodhd.com{encodeURIComponent(ticker)}?api_token=${apiKey}&fmt=json&from=${fromDate}`;
   const res = await fetch(endpoint);
-  if (!res.ok) throw new Error(`EODHD error (${res.status}) for ${ticker}`);
+  if (!res.ok) throw new Error(`EODHD HTTP ${res.status} for ${ticker}`);
   const bars = await res.json();
   const recent = Array.isArray(bars) ? bars.slice(-60) : [];
-  if (recent.length < 25) throw new Error(`Insufficient EODHD bars (${recent.length}) for ${ticker}`);
+  if (recent.length < 25) throw new Error(`Insufficient EODHD bars for ${ticker}`);
   return {
     source: "live-eodhd",
+    dates: recent.map((b) => b.date),
     closes: recent.map((b) => Number(b.adjusted_close ?? b.close)),
     volumes: recent.map((b) => Number(b.volume || 0))
   };
 }
 
-async function fetchFromYahoo(ticker) {
-  // Yahoo uses plain symbol without .US for US stocks, and keeps .SI / .KL for SGX / Bursa
-  const yahooSymbol = ticker.endsWith(".US") ? ticker.replace(/\.US$/, "") : ticker;
-  const endpoint = `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(yahooSymbol)}?range=4mo&interval=1d`;
-  const res = await fetch(endpoint, {
-    headers: {
-      "User-Agent": "Mozilla/5.0 (compatible; StockEntryVisualizer/1.0)"
-    }
-  });
-  if (!res.ok) throw new Error(`Yahoo error (${res.status}) for ${yahooSymbol}`);
-  const json = await res.json();
-  const result = json?.chart?.result?.[0];
-  const quote = result?.indicators?.quote?.[0];
-  if (!quote || !Array.isArray(quote.close) || !Array.isArray(quote.volume)) {
-    throw new Error(`Invalid Yahoo chart payload for ${yahooSymbol}`);
-  }
-
-  const paired = [];
-  for (let i = 0; i < quote.close.length; i++) {
-    const c = quote.close[i];
-    const v = quote.volume[i];
-    if (c !== null && c !== undefined && !Number.isNaN(Number(c))) {
-      paired.push({ close: Number(Number(c).toFixed(4)), volume: Number(v || 0) });
-    }
-  }
-
-  const recent = paired.slice(-60);
-  if (recent.length < 25) throw new Error(`Insufficient Yahoo bars (${recent.length}) for ${yahooSymbol}`);
-
-  return {
-    source: "live-yahoo",
-    closes: recent.map((p) => p.close),
-    volumes: recent.map((p) => p.volume)
-  };
-}
-
-async function readFromSupabase(supabaseUrl, serviceKey, market, tickerFilterList) {
-  const query = new URL(`${supabaseUrl}/rest/v1/market_snapshots`);
-  query.searchParams.set("select", "ticker,market,name,currency,closes,volumes,dividend_yield_pct,updated_at");
-  if (market !== "ALL") {
-    query.searchParams.set("market", `eq.${market}`);
-  }
-  if (tickerFilterList && tickerFilterList.length > 0) {
-    query.searchParams.set("ticker", `in.(${tickerFilterList.join(",")})`);
-  }
-
-  const res = await fetch(query.toString(), {
-    headers: {
-      apikey: serviceKey,
-      Authorization: `Bearer ${serviceKey}`,
-      "Content-Type": "application/json"
-    }
-  });
-
-  if (!res.ok) {
-    throw new Error(`Supabase read failed (${res.status})`);
-  }
-
-  const rows = await res.json();
-  if (!Array.isArray(rows) || rows.length === 0) return [];
-
-  return rows.map((r) => ({
-    ticker: r.ticker,
-    market: r.market,
-    name: r.name || r.ticker,
-    currency: r.currency || "$",
-    source: "supabase-cache",
-    closes: Array.isArray(r.closes) ? r.closes.map(Number) : [],
-    volumes: Array.isArray(r.volumes) ? r.volumes.map(Number) : [],
-    dividendYieldPct: Number(r.dividend_yield_pct || 0),
-    updatedAt: r.updated_at || null
-  }));
-}
-
 export default async (req) => {
-  if (req.method === "OPTIONS") {
-    return new Response(null, { status: 204, headers: CORS_HEADERS });
-  }
-  if (req.method !== "GET") {
-    return new Response(JSON.stringify({ error: "Method not allowed" }), {
-      status: 405,
-      headers: CORS_HEADERS
-    });
-  }
+  if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: CORS_HEADERS });
+  if (req.method !== "GET") return new Response(JSON.stringify({ error: "Method not allowed" }), { status: 405, headers: CORS_HEADERS });
 
   const url = new URL(req.url);
   const market = (url.searchParams.get("market") || "ALL").toUpperCase();
@@ -176,100 +101,95 @@ export default async (req) => {
 
   const apiKey = process.env.EODHD_API_KEY;
   const supabaseUrl = process.env.SUPABASE_URL;
-  const supabaseServiceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  const supabaseKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
 
+  // 1. Read cached snapshots from Supabase unless ?live=1 or specific custom tickers requested
+  if (!forceLive && !tickersParam && supabaseUrl && supabaseKey) {
+    try {
+      const filter = market !== "ALL" ? `&market=eq.${encodeURIComponent(market)}` : "";
+      const sbRes = await fetch(`${supabaseUrl}/rest/v1/market_snapshots?select=*${filter}`, {
+        headers: { apikey: supabaseKey, Authorization: `Bearer ${supabaseKey}` }
+      });
+      if (sbRes.ok) {
+        const rows = await sbRes.json();
+        if (Array.isArray(rows) && rows.length > 0) {
+          const newest = rows.reduce((max, r) => (r.updated_at > max ? r.updated_at : max), rows[0].updated_at);
+          return new Response(
+            JSON.stringify({
+              ok: true,
+              source: "supabase-cache",
+              generatedAt: newest,
+              notice: `Loaded ${rows.length} stocks from Supabase cache (0 external API calls).`,
+              stocks: rows.map((r) => ({
+                ticker: r.ticker,
+                market: r.market,
+                name: r.name,
+                currency: r.currency,
+                source: r.source || "supabase-cache",
+                dates: r.dates || [],
+                closes: r.closes || [],
+                volumes: r.volumes || [],
+                updatedAt: r.updated_at
+              }))
+            }),
+            { status: 200, headers: CORS_HEADERS }
+          );
+        }
+      }
+    } catch (_) {}
+  }
+
+  // 2. Live Hybrid Fetch (EODHD for US, Yahoo for SGX/Bursa & fallback)
   let targets = DEFAULT_WATCHLIST.filter((s) => market === "ALL" || s.market === market);
-  let explicitTickers = null;
-
   if (tickersParam) {
-    explicitTickers = tickersParam
+    targets = tickersParam
       .split(",")
       .map((t) => t.trim())
       .filter(Boolean)
-      .map((raw) => normalizeTicker(raw, market === "ALL" ? "US" : market));
-
-    targets = explicitTickers.map((ticker) => {
-      const inferredMarket = ticker.endsWith(".SI") ? "SGX" : ticker.endsWith(".KL") ? "BURSA" : "US";
-      const currency = inferredMarket === "SGX" ? "S$" : inferredMarket === "BURSA" ? "RM" : "$";
-      return { ticker, market: inferredMarket, name: ticker, currency };
-    });
+      .map((raw) => {
+        const ticker = normalizeTicker(raw, market === "ALL" ? "US" : market);
+        const inferredMarket = ticker.endsWith(".SI") ? "SGX" : ticker.endsWith(".KL") ? "BURSA" : "US";
+        const currency = inferredMarket === "SGX" ? "S$" : inferredMarket === "BURSA" ? "RM" : "$";
+        return { ticker, market: inferredMarket, name: ticker, currency };
+      });
   }
 
-  // 1. Primary Path: Read cached 60-day bars from Supabase (0 external API calls)
-  if (!forceLive && supabaseUrl && supabaseServiceKey) {
-    try {
-      const cachedStocks = await readFromSupabase(supabaseUrl, supabaseServiceKey, market, explicitTickers);
-      if (cachedStocks.length > 0) {
-        const latestTimestamp = cachedStocks
-          .map((s) => s.updatedAt)
-          .filter(Boolean)
-          .sort()
-          .pop() || new Date().toISOString();
-
-        return new Response(
-          JSON.stringify({
-            ok: true,
-            source: "supabase-cache",
-            generatedAt: latestTimestamp,
-            notice: "Served from Supabase daily snapshot cache (0 EODHD API calls used).",
-            stocks: cachedStocks
-          }),
-          { status: 200, headers: CORS_HEADERS }
-        );
-      }
-    } catch (err) {
-      console.warn("[get-stocks] Supabase cache read failed, falling back:", err.message);
-    }
-  }
-
-  // 2. Hybrid Live Fetch: EODHD for US stocks, Yahoo Finance for SGX (.SI) & Bursa (.KL)
-  const fromDate = new Date(Date.now() - 95 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
   const settled = await Promise.allSettled(
     targets.map(async (item) => {
-      let data;
+      let bars;
       if (item.market === "US" && apiKey) {
         try {
-          data = await fetchFromEODHD(item.ticker, apiKey, fromDate);
-        } catch (eodErr) {
-          // Fallback to Yahoo if EODHD daily quota is hit
-          data = await fetchFromYahoo(item.ticker);
+          bars = await fetchEodhdBars(item.ticker, apiKey);
+        } catch (_) {
+          bars = await fetchYahooBars(item.ticker);
         }
       } else {
-        data = await fetchFromYahoo(item.ticker);
+        bars = await fetchYahooBars(item.ticker);
       }
-
       return {
         ...item,
-        source: data.source,
-        closes: data.closes,
-        volumes: data.volumes,
+        ...bars,
         updatedAt: new Date().toISOString()
       };
     })
   );
 
-  const warnings = [];
-  const results = settled.map((entry, idx) => {
-    if (entry.status === "fulfilled") {
-      return entry.value;
-    }
-    warnings.push(entry.reason?.message || `Failed ${targets[idx].ticker}`);
-    return buildSingleDemoStock(targets[idx], idx);
-  });
+  const liveStocks = settled.filter((r) => r.status === "fulfilled").map((r) => r.value);
 
-  const liveCount = results.filter((r) => r.source !== "demo").length;
-  const overallSource = liveCount > 0 ? "live-hybrid" : "demo";
+  if (liveStocks.length === 0) {
+    return new Response(
+      JSON.stringify({ ok: false, error: "Could not fetch live market bars for requested ticker(s).", source: "error" }),
+      { status: 502, headers: CORS_HEADERS }
+    );
+  }
 
   return new Response(
     JSON.stringify({
       ok: true,
-      source: overallSource,
+      source: "live-hybrid",
       generatedAt: new Date().toISOString(),
-      notice: warnings.length > 0
-        ? `Loaded ${liveCount}/${results.length} live tickers (EODHD US + Yahoo SGX/Bursa); demo fallback for: ${warnings.join("; ")}`
-        : `Loaded ${liveCount}/${results.length} live tickers (EODHD US + Yahoo SGX/Bursa).`,
-      warnings,
-      stocks: results
+      notice: `Loaded ${liveStocks.length}/${targets.length} live tickers (EODHD US + Yahoo SGX/Bursa).`,
+      stocks: liveStocks
     }),
     { status: 200, headers: CORS_HEADERS }
   );
