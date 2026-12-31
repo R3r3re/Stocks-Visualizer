@@ -1,5 +1,5 @@
-const CACHE_STATIC = "entryviz-static-v4";
-const CACHE_DYNAMIC = "entryviz-dynamic-v4";
+const CACHE_STATIC = "entryviz-static-v5";
+const CACHE_DYNAMIC = "entryviz-dynamic-v5";
 
 const STATIC_ASSETS = ["/", "/index.html", "/manifest.json"];
 
@@ -23,7 +23,6 @@ self.addEventListener("fetch", (event) => {
 
   const url = new URL(request.url);
 
-  // Network-first for HTML pages so GitHub deploys appear immediately
   if (request.mode === "navigate" || url.pathname === "/" || url.pathname.endsWith(".html")) {
     event.respondWith(
       fetch(request)
@@ -39,7 +38,6 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  // Network-first for Netlify Functions
   if (url.pathname.startsWith("/.netlify/functions/")) {
     event.respondWith(
       fetch(request)
@@ -55,7 +53,6 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  // Cache-first for manifest & icons
   if (url.origin === self.location.origin) {
     event.respondWith(
       caches.match(request).then((cached) => cached || fetch(request).then((res) => {
