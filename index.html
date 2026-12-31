@@ -86,9 +86,10 @@
         <div id="kpiLiquiditySub" class="text-xs mt-0.5 text-slate-400">-</div>
       </div>
       <div class="bg-slate-900 border border-slate-800 rounded-xl p-3.5">
-        <div class="text-[11px] uppercase tracking-wider text-slate-400">Tech Entry / Cut-Off</div>
-        <div id="kpiBuyPoint" class="text-base font-bold text-emerald-400 mt-1">-</div>
-        <div id="kpiCutOff" class="text-xs mt-0.5 text-rose-400 font-medium">-</div>
+        <div class="text-[11px] uppercase tracking-wider text-slate-400">Entry • Target • Cut-Off</div>
+        <div id="kpiBuyPoint" class="text-xs font-bold text-emerald-400 mt-1">-</div>
+        <div id="kpiTargetPoint" class="text-xs font-bold text-sky-400 mt-0.5">-</div>
+        <div id="kpiCutOff" class="text-xs text-rose-400 font-medium mt-0.5">-</div>
       </div>
       <div class="bg-slate-900 border border-slate-800 rounded-xl p-3.5 flex flex-col justify-between">
         <div class="text-[11px] uppercase tracking-wider text-slate-400">Engine Signal</div>
@@ -169,7 +170,8 @@
               <th class="py-2.5 px-4">Ticker</th>
               <th class="py-2.5 px-4">Market</th>
               <th class="py-2.5 px-4 text-right">Close</th>
-              <th class="py-2.5 px-4 text-right text-emerald-400">Tech Entry Ref</th>
+              <th class="py-2.5 px-4 text-right text-emerald-400">Entry Ref</th>
+              <th class="py-2.5 px-4 text-right text-sky-400">Target Ref</th>
               <th class="py-2.5 px-4 text-right text-rose-400">Cut-Off Ref</th>
               <th class="py-2.5 px-4 text-right">Vol Ratio</th>
               <th class="py-2.5 px-4">Liquidity</th>
@@ -339,6 +341,9 @@
 
       const techEntryRef = (isGoldenCrossBreakout || isPullbackBounce) ? close : e25;
       const techCutOffRef = Math.min(e50 * 0.985, techEntryRef * 0.94);
+      const riskPerShare = Math.max(techEntryRef - techCutOffRef, techEntryRef * 0.03);
+      const recentHigh = Math.max(...series.closes.slice(-30));
+      const techTargetRef = Math.max(techEntryRef + riskPerShare * 2, recentHigh);
 
       let verdict = "AVOID";
       let setup = "Bearish / Below Trend";
@@ -373,7 +378,7 @@
         { label: "Minimum Liquidity Threshold", detail: `${stock.currency}${(dailyValue / 1e6).toFixed(2)}M vs ${stock.currency}${(minLiq / 1e6).toFixed(2)}M min`, pass: liquidityPass }
       ];
 
-      return { close, prevClose, e25, e50, vol, avgVol, volRatio, dailyValue, minLiq, liquidityPass, techEntryRef, techCutOffRef, verdict, setup, entryMarkers, checklist };
+      return { close, prevClose, e25, e50, vol, avgVol, volRatio, dailyValue, minLiq, liquidityPass, techEntryRef, techTargetRef, techCutOffRef, verdict, setup, entryMarkers, checklist };
     }
 
     const gcVolSlider = document.getElementById("gcVolSlider");
@@ -425,14 +430,15 @@
     function updateFeedBadge(source, notice, generatedAt) {
       const badge = document.getElementById("feedStatusBadge");
       const noticeEl = document.getElementById("feedNoticeText");
+      const src = (source || "").toLowerCase();
 
-      if (source === "supabase-cache") {
+      if (src.includes("supabase")) {
         badge.textContent = "SUPABASE CACHE (LIVE)";
         badge.className = "px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wider rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/40";
-      } else if (source === "live-hybrid" || source === "live-eodhd") {
+      } else if (src.includes("live") || src.includes("hybrid") || src.includes("eodhd") || src.includes("yahoo")) {
         badge.textContent = "LIVE HYBRID FEED (EODHD + YAHOO)";
         badge.className = "px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wider rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/40";
-      } else if (source === "demo") {
+      } else if (src.includes("demo")) {
         badge.textContent = "NETLIFY DEMO FEED";
         badge.className = "px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wider rounded bg-amber-500/20 text-amber-300 border border-amber-500/40";
       } else {
@@ -609,8 +615,9 @@
         : `<span class="text-rose-400">FAIL</span>`;
       document.getElementById("kpiLiquiditySub").textContent = `${activeStock.currency}${(evalRes.dailyValue / 1e6).toFixed(1)}M / day`;
 
-      document.getElementById("kpiBuyPoint").textContent = `Entry: ${activeStock.currency}${evalRes.techEntryRef.toFixed(2)}`;
-      document.getElementById("kpiCutOff").textContent = `Cut-Off: ${activeStock.currency}${evalRes.techCutOffRef.toFixed(2)}`;
+      document.getElementById("kpiBuyPoint").textContent = `Entry Ref: ${activeStock.currency}${evalRes.techEntryRef.toFixed(2)}`;
+      document.getElementById("kpiTargetPoint").textContent = `Target Ref (2R): ${activeStock.currency}${evalRes.techTargetRef.toFixed(2)}`;
+      document.getElementById("kpiCutOff").textContent = `Cut-Off Ref: ${activeStock.currency}${evalRes.techCutOffRef.toFixed(2)}`;
 
       const badge = document.getElementById("kpiVerdictBadge");
       badge.textContent = evalRes.verdict;
@@ -651,6 +658,7 @@
             <td class="py-2.5 px-4 text-slate-300">${st.market}</td>
             <td class="py-2.5 px-4 text-right font-mono">${st.currency}${stEval.close.toFixed(2)}</td>
             <td class="py-2.5 px-4 text-right font-mono text-emerald-300">${st.currency}${stEval.techEntryRef.toFixed(2)}</td>
+            <td class="py-2.5 px-4 text-right font-mono text-sky-300">${st.currency}${stEval.techTargetRef.toFixed(2)}</td>
             <td class="py-2.5 px-4 text-right font-mono text-rose-300">${st.currency}${stEval.techCutOffRef.toFixed(2)}</td>
             <td class="py-2.5 px-4 text-right font-mono">${stEval.volRatio.toFixed(2)}x</td>
             <td class="py-2.5 px-4">
@@ -682,6 +690,7 @@
       if (volumeChartInstance) volumeChartInstance.destroy();
 
       const cutOffLine = series.closes.map(() => Number(evalRes.techCutOffRef.toFixed(2)));
+      const targetLine = series.closes.map(() => Number(evalRes.techTargetRef.toFixed(2)));
 
       priceChartInstance = new Chart(priceCtx, {
         type: "line",
@@ -692,6 +701,7 @@
             { label: "Close", data: series.closes, borderColor: "#f8fafc", backgroundColor: "rgba(248, 250, 252, 0.06)", borderWidth: 2, pointRadius: 0, fill: true, tension: 0.15 },
             { label: "EMA 25", data: series.ema25, borderColor: "#38bdf8", borderWidth: 1.8, pointRadius: 0, tension: 0.2 },
             { label: "EMA 50", data: series.ema50, borderColor: "#fbbf24", borderDash:, borderWidth: 1.8, pointRadius: 0, tension: 0.2 },
+            { label: "Target Ref (2R)", data: targetLine, borderColor: "#10b981", borderDash:, borderWidth: 1.3, pointRadius: 0 },
             { label: "Cut-Off Ref", data: cutOffLine, borderColor: "#f43f5e", borderDash:, borderWidth: 1.3, pointRadius: 0 }
           ]
         },
