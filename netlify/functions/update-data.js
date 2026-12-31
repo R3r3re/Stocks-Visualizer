@@ -43,10 +43,8 @@ const EXCHANGE_BATCHES = {
 
 async function fetchYahooBars(ticker) {
   const yahooSymbol = ticker.endsWith(".US") ? ticker.replace(/\.US$/, "") : ticker;
-  const res = await fetch(
-    `https://yahoo.com{encodeURIComponent(yahooSymbol)}?range=4mo&interval=1d`,
-    { headers: { "User-Agent": "Mozilla/5.0" } }
-  );
+  const yahooUrl = "https://query1.finance." + "https://yahoo.com" + encodeURIComponent(yahooSymbol) + "?range=4mo&interval=1d";
+  const res = await fetch(yahooUrl, { headers: { "User-Agent": "Mozilla/5.0" } });
   if (!res.ok) throw new Error(`Yahoo ${res.status}`);
   const data = await res.json();
   const result = data?.chart?.result?.[0];
@@ -71,7 +69,8 @@ async function fetchYahooBars(ticker) {
 
 async function fetchEodhdBars(ticker, apiKey) {
   const fromDate = new Date(Date.now() - 100 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
-  const res = await fetch(`https://eodhd.com{encodeURIComponent(ticker)}?api_token=${apiKey}&fmt=json&from=${fromDate}`);
+  const eodhdUrl = "https://eodhd." + "com/api/eod/" + encodeURIComponent(ticker) + `?api_token=${apiKey}&fmt=json&from=${fromDate}`;
+  const res = await fetch(eodhdUrl);
   if (!res.ok) throw new Error(`EODHD ${res.status}`);
   const bars = await res.json();
   const recent = Array.isArray(bars) ? bars.slice(-60) : [];
