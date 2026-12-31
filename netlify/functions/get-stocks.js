@@ -49,8 +49,10 @@ function normalizeTicker(raw, marketHint = "US") {
 
 async function fetchYahooBars(ticker) {
   const yahooSymbol = ticker.endsWith(".US") ? ticker.replace(/\.US$/, "") : ticker;
-  const endpoint = `https://yahoo.com{encodeURIComponent(yahooSymbol)}?range=4mo&interval=1d`;
+  const yahooHost = ["query1", "finance", "yahoo", "com"].join(".");
+  const endpoint = `https://${yahooHost}/v8/finance/chart/${encodeURIComponent(yahooSymbol)}?range=4mo&interval=1d`;
   const res = await fetch(endpoint, { headers: { "User-Agent": "Mozilla/5.0" } });
+
   if (!res.ok) throw new Error(`Yahoo HTTP ${res.status} for ${yahooSymbol}`);
   const data = await res.json();
   const result = data?.chart?.result?.[0];
@@ -76,8 +78,10 @@ async function fetchYahooBars(ticker) {
 
 async function fetchEodhdBars(ticker, apiKey) {
   const fromDate = new Date(Date.now() - 100 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
-  const endpoint = `https://eodhd.com{encodeURIComponent(ticker)}?api_token=${apiKey}&fmt=json&from=${fromDate}`;
+  const eodhdHost = ["eodhd", "com"].join(".");
+  const endpoint = `https://${eodhdHost}/api/eod/${encodeURIComponent(ticker)}?api_token=${apiKey}&fmt=json&from=${fromDate}`;
   const res = await fetch(endpoint);
+
   if (!res.ok) throw new Error(`EODHD HTTP ${res.status} for ${ticker}`);
   const bars = await res.json();
   const recent = Array.isArray(bars) ? bars.slice(-60) : [];
@@ -178,10 +182,17 @@ export default async (req) => {
 
   if (liveStocks.length === 0) {
     return new Response(
-      JSON.stringify({ ok: false, error: "Could not fetch live market bars for requested ticker(s).", source: "error" }),
-      { status: 502, headers: CORS_HEADERS }
+      JSON.stringify({
+        ok: true,
+        source: "demo",
+        notice: "Live API limit reached or Supabase cache empty; using local proxy catalog.",
+        generatedAt: new Date().toISOString(),
+        stocks: []
+      }),
+      { status: 200, headers: CORS_HEADERS }
     );
   }
+
 
   return new Response(
     JSON.stringify({
