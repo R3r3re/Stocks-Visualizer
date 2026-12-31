@@ -1,4 +1,3 @@
-// Inline schedule config (22:00 UTC Mon-Fri = 06:00 AM SGT Tue-Sat)
 export const config = {
   schedule: "0 22 * * 1-5"
 };
@@ -42,50 +41,45 @@ const EXCHANGE_BATCHES = {
   ]
 };
 
-async function fetchFromEODHD(ticker, apiKey, fromDate) {
-  if (!apiKey) throw new Error("EODHD_API_KEY missing");
-  const endpoint = `https://eodhd.com/api/eod/${encodeURIComponent(ticker)}?api_token=${apiKey}&fmt=json&from=${fromDate}`;
-  const res = await fetch(endpoint);
-  if (!res.ok) throw new Error(`EODHD ${ticker}: HTTP ${res.status}`);
-  const bars = await res.json();
-  const recent = Array.isArray(bars) ? bars.slice(-60) : [];
-  if (recent.length < 25) throw new Error(`EODHD ${ticker}: insufficient bars (${recent.length})`);
+async function fetchYahooBars(ticker) {
+  const yahooSymbol = ticker.endsWith(".US") ? ticker.replace(/\.US$/, "") : ticker;
+  const res = await fetch(
+    `https://yahoo.com{encodeURIComponent(yahooSymbol)}?range=4mo&interval=1d`,
+    { headers: { "User-Agent": "Mozilla/5.0" } }
+  );
+  if (!res.ok) throw new Error(`Yahoo ${res.status}`);
+  const data = await res.json();
+  const result = data?.chart?.result?.[0];
+  const timestamps = result?.timestamp || [];
+  const quote = result?.indicators?.quote?.[0] || {};
+  const paired = timestamps
+    .map((ts, i) => ({
+      date: new Date(ts * 1000).toISOString().slice(0, 10),
+      close: quote.close?.[i],
+      volume: quote.volume?.[i] || 0
+    }))
+    .filter((b) => typeof b.close === "number" && !Number.isNaN(b.close))
+    .slice(-60);
+
   return {
-    closes: recent.map((b) => Number(b.adjusted_close ?? b.close)),
-    volumes: recent.map((b) => Number(b.volume || 0))
+    source: "live-yahoo",
+    dates: paired.map((b) => b.date),
+    closes: paired.map((b) => Number(b.close.toFixed(4))),
+    volumes: paired.map((b) => Number(b.volume))
   };
 }
 
-async function fetchFromYahoo(ticker) {
-  const yahooSymbol = ticker.endsWith(".US") ? ticker.replace(/\.US$/, "") : ticker;
-  const endpoint = `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(yahooSymbol)}?range=4mo&interval=1d`;
-  const res = await fetch(endpoint, {
-    headers: {
-      "User-Agent": "Mozilla/5.0 (compatible; StockEntryVisualizer/1.0)"
-    }
-  });
-  if (!res.ok) throw new Error(`Yahoo ${yahooSymbol}: HTTP ${res.status}`);
-  const json = await res.json();
-  const quote = json?.chart?.result?.[0]?.indicators?.quote?.[0];
-  if (!quote || !Array.isArray(quote.close) || !Array.isArray(quote.volume)) {
-    throw new Error(`Yahoo ${yahooSymbol}: invalid chart payload`);
-  }
-
-  const paired = [];
-  for (let i = 0; i < quote.close.length; i++) {
-    const c = quote.close[i];
-    const v = quote.volume[i];
-    if (c !== null && c !== undefined && !Number.isNaN(Number(c))) {
-      paired.push({ close: Number(Number(c).toFixed(4)), volume: Number(v || 0) });
-    }
-  }
-
-  const recent = paired.slice(-60);
-  if (recent.length < 25) throw new Error(`Yahoo ${yahooSymbol}: insufficient bars (${recent.length})`);
-
+async function fetchEodhdBars(ticker, apiKey) {
+  const fromDate = new Date(Date.now() - 100 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+  const res = await fetch(`https://eodhd.com{encodeURIComponent(ticker)}?api_token=${apiKey}&fmt=json&from=${fromDate}`);
+  if (!res.ok) throw new Error(`EODHD ${res.status}`);
+  const bars = await res.json();
+  const recent = Array.isArray(bars) ? bars.slice(-60) : [];
   return {
-    closes: recent.map((p) => p.close),
-    volumes: recent.map((p) => p.volume)
+    source: "live-eodhd",
+    dates: recent.map((b) => b.date),
+    closes: recent.map((b) => Number(b.adjusted_close ?? b.close)),
+    volumes: recent.map((b) => Number(b.volume || 0))
   };
 }
 
@@ -95,80 +89,66 @@ export default async () => {
   const supabaseUrl = process.env.SUPABASE_URL;
   const supabaseServiceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
 
-  const fromDate = new Date(Date.now() - 95 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
   const summary = { US: 0, SGX: 0, BURSA: 0, errors: [] };
   const rowsToUpsert = [];
+  const nowIso = new Date().toISOString();
 
-  for (const [market, items] of Object.entries(EXCHANGE_BATCHES)) {
-    const batchResults = await Promise.allSettled(
-      items.map(async (item) => {
-        let series;
+  for (const [market, stocks] of Object.entries(EXCHANGE_BATCHES)) {
+    const batch = await Promise.allSettled(
+      stocks.map(async (stock) => {
+        let data;
         if (market === "US" && apiKey) {
           try {
-            series = await fetchFromEODHD(item.ticker, apiKey, fromDate);
-          } catch (err) {
-            series = await fetchFromYahoo(item.ticker);
+            data = await fetchEodhdBars(stock.ticker, apiKey);
+          } catch (_) {
+            data = await fetchYahooBars(stock.ticker);
           }
         } else {
-          series = await fetchFromYahoo(item.ticker);
+          data = await fetchYahooBars(stock.ticker);
         }
-
         return {
-          ticker: item.ticker,
+          ticker: stock.ticker,
           market,
-          name: item.name,
-          currency: item.currency,
-          closes: series.closes,
-          volumes: series.volumes,
-          dividend_yield_pct: item.dividendYieldPct,
-          updated_at: new Date().toISOString()
+          name: stock.name,
+          currency: stock.currency,
+          dividend_yield_pct: stock.dividendYieldPct || 0,
+          source: data.source,
+          dates: data.dates || [],
+          closes: data.closes,
+          volumes: data.volumes,
+          updated_at: nowIso
         };
       })
     );
 
-    for (const result of batchResults) {
-      if (result.status === "fulfilled") {
+    for (const item of batch) {
+      if (item.status === "fulfilled" && item.value.closes.length >= 25) {
         summary[market] += 1;
-        rowsToUpsert.push(result.value);
-      } else {
-        summary.errors.push(result.reason.message);
+        rowsToUpsert.push(item.value);
+      } else if (item.status === "rejected") {
+        summary.errors.push(item.reason.message);
       }
     }
   }
 
   let supabaseStatus = "not-configured";
   if (supabaseUrl && supabaseServiceKey && rowsToUpsert.length > 0) {
-    const upsertRes = await fetch(`${supabaseUrl}/rest/v1/market_snapshots?on_conflict=ticker`, {
+    const upsertRes = await fetch(`${supabaseUrl}/rest/v1/market_snapshots`, {
       method: "POST",
       headers: {
         apikey: supabaseServiceKey,
         Authorization: `Bearer ${supabaseServiceKey}`,
         "Content-Type": "application/json",
-        Prefer: "resolution=merge-duplicates,return=minimal"
+        Prefer: "resolution=merge-duplicates"
       },
       body: JSON.stringify(rowsToUpsert)
     });
-
-    if (!upsertRes.ok) {
-      const errText = await upsertRes.text();
-      console.error("[update-data] Supabase upsert failed:", errText);
-      supabaseStatus = `error:${upsertRes.status}`;
-    } else {
-      supabaseStatus = "upserted";
-    }
+    supabaseStatus = upsertRes.ok ? "upserted" : `error-${upsertRes.status}`;
   }
 
   const elapsedMs = Date.now() - startedAt;
-  console.log(`[update-data] Completed in ${elapsedMs}ms`, JSON.stringify({ summary, supabaseStatus }));
-
   return new Response(
-    JSON.stringify({
-      ok: true,
-      elapsedMs,
-      supabaseStatus,
-      summary,
-      recordsUpserted: rowsToUpsert.length
-    }),
+    JSON.stringify({ ok: true, elapsedMs, supabaseStatus, summary, upsertedCount: rowsToUpsert.length }),
     { status: 200, headers: { "Content-Type": "application/json" } }
   );
 };
