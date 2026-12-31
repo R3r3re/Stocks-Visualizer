@@ -25,25 +25,35 @@
 
 <body class="bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 min-h-screen antialiased transition-colors">
 
-  <header class="border-b border-slate-800 bg-white/95 dark:bg-white/95 dark:bg-white/95 dark:bg-slate-900/90 sticky top-0 z-30 backdrop-blur">
-    <div class="max-w-7xl mx-auto px-4 py-3 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
-      <div>
-        <div class="flex flex-wrap items-center gap-2">
-          <h1 class="text-lg font-bold tracking-tight text-white">Stock Technical Entry Visualizer</h1>
-          <span id="feedStatusBadge" class="px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wider rounded bg-slate-800 text-slate-300 border border-slate-700">CONNECTING...</span>
-          <span id="lastUpdatedBadge" class="hidden px-2 py-0.5 text-[11px] font-medium rounded bg-slate-800/90 text-slate-300 border border-slate-700/80 flex items-center gap-1.5">
-            <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
-            <span id="lastUpdatedText">Last Updated: —</span>
-          </span>
-          <button id="refreshFeedBtn" class="px-2 py-0.5 text-[11px] font-semibold rounded bg-slate-800 hover:bg-slate-700 text-sky-300 border border-slate-700 transition">Reload Cache</button>
+  <header class="border-b border-slate-200 dark:border-slate-800 bg-white/95 dark:bg-slate-900/90 sticky top-0 z-30 backdrop-blur">
+    <div class="max-w-7xl mx-auto px-4 py-2.5">
+      <div class="flex items-center justify-between gap-2">
+        <div class="flex items-center gap-2 min-w-0">
+          <h1 class="text-base sm:text-lg font-bold tracking-tight text-slate-900 dark:text-white truncate">Stock Technical Entry Visualizer</h1>
+          <span id="feedStatusBadge" class="px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider rounded bg-slate-100 text-slate-700 border border-slate-300 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700 whitespace-nowrap">CONNECTING...</span>
         </div>
-        <p id="feedNoticeText" class="text-xs text-slate-400 mt-0.5">EMA 25 / EMA 50 Trend, Entry Zone &amp; Stop-Loss Visualizer (Educational Reference Only — Not Financial Advice)</p>
+        <button id="toggleHeaderBtn" type="button" class="px-2.5 py-1 rounded-lg text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-300 dark:bg-slate-800 dark:hover:bg-slate-700 dark:text-slate-200 dark:border-slate-700 transition whitespace-nowrap">
+          Hide Bar ▲
+        </button>
       </div>
-      <div id="marketFilters" class="flex flex-wrap items-center gap-1.5">
-        <button data-market="ALL" class="market-pill px-3 py-1.5 rounded-lg text-xs font-semibold bg-sky-600 text-white transition">All Markets</button>
-        <button data-market="US" class="market-pill px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-800 text-slate-300 hover:bg-slate-700 transition">US</button>
-        <button data-market="SGX" class="market-pill px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-800 text-slate-300 hover:bg-slate-700 transition">SGX</button>
-        <button data-market="BURSA" class="market-pill px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-800 text-slate-300 hover:bg-slate-700 transition">Bursa Malaysia</button>
+
+      <div id="collapsibleHeaderBody" class="mt-2.5 pt-2.5 border-t border-slate-200 dark:border-slate-800 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
+        <div>
+          <div class="flex flex-wrap items-center gap-2">
+            <span id="lastUpdatedBadge" class="hidden px-2 py-0.5 text-[11px] font-medium rounded bg-slate-100 text-slate-700 border border-slate-300 dark:bg-slate-800/90 dark:text-slate-300 dark:border-slate-700/80 flex items-center gap-1.5">
+              <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
+              <span id="lastUpdatedText">Last Updated: —</span>
+            </span>
+            <button id="refreshFeedBtn" class="px-2.5 py-0.5 text-[11px] font-semibold rounded bg-slate-100 hover:bg-slate-200 text-sky-700 border border-slate-300 dark:bg-slate-800 dark:hover:bg-slate-700 dark:text-sky-300 dark:border-slate-700 transition">Reload Cache</button>
+          </div>
+          <p id="feedNoticeText" class="text-xs text-slate-500 dark:text-slate-400 mt-1">EMA 25 / EMA 50 Trend, Entry Zone &amp; Stop-Loss Visualizer (Educational Reference Only — Not Financial Advice)</p>
+        </div>
+        <div id="marketFilters" class="flex flex-wrap items-center gap-1.5">
+          <button data-market="ALL" class="market-pill px-3 py-1.5 rounded-lg text-xs font-semibold bg-sky-600 text-white transition">All Markets</button>
+          <button data-market="US" class="market-pill px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 text-slate-700 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700 transition">US</button>
+          <button data-market="SGX" class="market-pill px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 text-slate-700 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700 transition">SGX</button>
+          <button data-market="BURSA" class="market-pill px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 text-slate-700 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700 transition">Bursa Malaysia</button>
+        </div>
       </div>
     </div>
   </header>
@@ -495,10 +505,10 @@
 
       if (src.includes("supabase")) {
         badge.textContent = "SUPABASE CACHE (LIVE)";
-        badge.className = "px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wider rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/40";
+        badge.className = "px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider rounded bg-emerald-50 text-emerald-700 border border-emerald-200 dark:bg-emerald-500/20 dark:text-emerald-300 dark:border-emerald-500/40 whitespace-nowrap";
       } else if (src.includes("live") || src.includes("hybrid") || src.includes("eodhd") || src.includes("yahoo")) {
-        badge.textContent = "LIVE HYBRID FEED (EODHD + YAHOO)";
-        badge.className = "px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wider rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/40";
+        badge.textContent = "LIVE HYBRID (EODHD + YAHOO)";
+        badge.className = "px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider rounded bg-emerald-50 text-emerald-700 border border-emerald-200 dark:bg-emerald-500/20 dark:text-emerald-300 dark:border-emerald-500/40 whitespace-nowrap";
       } else if (src.includes("demo")) {
         badge.textContent = "NETLIFY DEMO FEED";
         badge.className = "px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wider rounded bg-amber-500/20 text-amber-300 border border-amber-500/40";
@@ -875,6 +885,13 @@
     });
 
     document.getElementById("refreshFeedBtn").addEventListener("click", () => syncFromNetlifyFunctions(false));
+
+    const toggleHeaderBtn = document.getElementById("toggleHeaderBtn");
+    const collapsibleHeaderBody = document.getElementById("collapsibleHeaderBody");
+    toggleHeaderBtn.addEventListener("click", () => {
+      const isHidden = collapsibleHeaderBody.classList.toggle("hidden");
+      toggleHeaderBtn.textContent = isHidden ? "Show Bar ▼" : "Hide Bar ▲";
+    });
 
     if (window.matchMedia) {
       window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => renderAll());
