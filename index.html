@@ -16,6 +16,7 @@
     @media (max-width: 768px) { input, select { font-size: 16px !important; } }
   </style>
   <script>
+    window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => renderAll());
     window.tailwind = { config: { darkMode: "media" } };
     document.write('<scr' + 'ipt src="https://cdn.' + 'tailwindcss.com"></scr' + 'ipt>');
     document.write('<scr' + 'ipt src="https://cdn.' + 'jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></scr' + 'ipt>');
@@ -286,8 +287,29 @@
       return ema;
     }
 
-    function buildSeriesFromArrays(closes, volumes, opensOpt) {
-      const labels = closes.map((_, i) => "D" + (i + 1));
+    function generateTradingDates(count) {
+      const dates = [];
+      const cursor = new Date();
+      while (dates.length < count) {
+        const day = cursor.getDay();
+        if (day !== 0 && day !== 6) {
+          dates.unshift(cursor.toLocaleDateString("en-US", { month: "short", day: "numeric" }));
+        }
+        cursor.setDate(cursor.getDate() - 1);
+      }
+      return dates;
+    }
+
+    function formatChartDate(raw) {
+      if (!raw) return "";
+      const d = new Date(raw + "T00:00:00");
+      return Number.isNaN(d.getTime()) ? raw : d.toLocaleDateString("en-US", { month: "short", day: "numeric" });
+    }
+
+    function buildSeriesFromArrays(closes, volumes, opensOpt, datesOpt) {
+      const labels = (Array.isArray(datesOpt) && datesOpt.length === closes.length)
+        ? datesOpt.map(formatChartDate)
+        : generateTradingDates(closes.length);
       const opens = opensOpt || closes.map((c, i) => (i === 0 ? c : closes[i - 1]));
       const ema25 = calculateEMA(closes, 25).map(v => Number(v.toFixed(4)));
       const ema50 = calculateEMA(closes, 50).map(v => Number(v.toFixed(4)));
@@ -304,7 +326,8 @@
         return {
           mode: stock.dataSource === "live-eodhd" ? "LIVE EODHD" : stock.dataSource === "live-yahoo" ? "LIVE YAHOO" : "SUPABASE CACHE",
           isLiveFeed: true,
-          ...buildSeriesFromArrays(stock.liveCloses, stock.liveVolumes)
+          ...buildSeriesFromArrays(stock.liveCloses, stock.liveVolumes, null, stock.liveDates)
+          liveDates: apiItem.dates, inside mergeApiStocksIntoCatalog()
         };
       }
 
@@ -721,33 +744,33 @@
       document.getElementById("clearCustomBtn").classList.toggle("hidden", !hasCustom);
     }
 
-    function renderCharts(stock, series, evalRes) {
-      const priceCtx = document.getElementById("priceChart").getContext("2d");
-      const volCtx = document.getElementById("volumeChart").getContext("2d");
-
-      if (priceChartInstance) priceChartInstance.destroy();
-      if (volumeChartInstance) volumeChartInstance.destroy();
-
-      const isDark = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
-      const closeStroke = isDark ? "#f8fafc" : "#0f172a";
-      const gridStroke = isDark ? "rgba(51,65,85,0.35)" : "rgba(203,213,225,0.55)";
-      const tickStroke = isDark ? "#94a3b8" : "#475569";
-      const cutOffLine = series.closes.map(() => Number(evalRes.techCutOffRef.toFixed(2)));
-      const targetLine = series.closes.map(() => Number(evalRes.techTargetRef.toFixed(2)));
-
-      priceChartInstance = new Chart(priceCtx, {
+        priceChartInstance = new Chart(priceCtx, {
         type: "line",
         data: {
           labels: series.labels,
           datasets: [
             { label: "Qualifying Entry", data: evalRes.entryMarkers, borderColor: "#34d399", backgroundColor: "#34d399", pointStyle: "rectRot", pointRadius: 6, pointHoverRadius: 8, showLine: false },
-            { label: "Close", data: series.closes, borderColor: "#0f172a", backgroundColor: "rgba(15, 23, 42, 0.05)", borderWidth: 2, pointRadius: 0, fill: true, tension: 0.15 },
+            { label: "Close", data: series.closes, borderColor: closeStroke, backgroundColor: isDark ? "rgba(248, 250, 252, 0.06)" : "rgba(15, 23, 42, 0.05)", borderWidth: 2, pointRadius: 0, fill: true, tension: 0.15 },
             { label: "EMA 25", data: series.ema25, borderColor: "#38bdf8", borderWidth: 1.8, pointRadius: 0, tension: 0.2 },
             { label: "EMA 50", data: series.ema50, borderColor: "#fbbf24", borderDash: new Array(6, 4), borderWidth: 1.8, pointRadius: 0, tension: 0.2 },
             { label: "Target Ref (2R)", data: targetLine, borderColor: "#10b981", borderDash: new Array(4, 4), borderWidth: 1.3, pointRadius: 0 },
             { label: "Cut-Off Ref", data: cutOffLine, borderColor: "#f43f5e", borderDash: new Array(4, 4), borderWidth: 1.3, pointRadius: 0 }
           ]
         },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          interaction: { mode: "index", intersect: false },
+          plugins: {
+            legend: { display: false },
+            tooltip: { callbacks: { label: ctx => `${ctx.dataset.label}: ${stock.currency}${Number(ctx.parsed.y).toFixed(2)}` } }
+          },
+          scales: {
+            x: { ticks: { color: tickStroke, maxTicksLimit: 8 }, grid: { color: gridStroke } },
+            y: { ticks: { color: tickStroke, callback: v => `${stock.currency}${Number(v).toFixed(2)}` }, grid: { color: gridStroke } }
+          }
+        }
+      });
         options: {
           responsive: true,
           maintainAspectRatio: false,
@@ -782,8 +805,8 @@
           interaction: { mode: "index", intersect: false },
           plugins: { legend: { display: false } },
           scales: {
-            x: { ticks: { color: "#64748b", maxTicksLimit: 10 }, grid: { display: false } },
-            y: { ticks: { color: "#94a3b8", callback: v => (v / 1e6).toFixed(1) + "M" }, grid: { color: "rgba(51,65,85,0.35)" } }
+            x: { ticks: { color: tickStroke, maxTicksLimit: 8 }, grid: { display: false } },
+            y: { ticks: { color: tickStroke, callback: v => (v / 1e6).toFixed(1) + "M" }, grid: { color: gridStroke } }
           }
         }
       });
