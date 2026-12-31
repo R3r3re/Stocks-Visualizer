@@ -747,7 +747,21 @@
       document.getElementById("clearCustomBtn").classList.toggle("hidden", !hasCustom);
     }
 
-        priceChartInstance = new Chart(priceCtx, {
+    function renderCharts(stock, series, evalRes) {
+      const priceCtx = document.getElementById("priceChart").getContext("2d");
+      const volCtx = document.getElementById("volumeChart").getContext("2d");
+
+      if (priceChartInstance) priceChartInstance.destroy();
+      if (volumeChartInstance) volumeChartInstance.destroy();
+
+      const isDark = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
+      const closeStroke = isDark ? "#f8fafc" : "#0f172a";
+      const gridStroke = isDark ? "rgba(51,65,85,0.35)" : "rgba(203,213,225,0.55)";
+      const tickStroke = isDark ? "#94a3b8" : "#475569";
+      const cutOffLine = series.closes.map(() => Number(evalRes.techCutOffRef.toFixed(2)));
+      const targetLine = series.closes.map(() => Number(evalRes.techTargetRef.toFixed(2)));
+
+      priceChartInstance = new Chart(priceCtx, {
         type: "line",
         data: {
           labels: series.labels,
