@@ -195,28 +195,31 @@
     </section>
   </main>
   <script>
-    (function applyLightTheme() {
-      const map = [
-        ["bg-slate-950/70", "bg-slate-50"],
-        ["bg-slate-950/60", "bg-slate-100"],
-        ["bg-slate-950", "bg-slate-50"],
-        ["bg-white/95 dark:bg-white/95 dark:bg-white/95 dark:bg-slate-900/90", "bg-white/95"],
-        ["bg-slate-900", "bg-white"],
-        ["bg-slate-800", "bg-slate-100"],
-        ["border-slate-800", "border-slate-200"],
-        ["border-slate-700", "border-slate-300"],
-        ["text-slate-100", "text-slate-900"],
-        ["text-slate-200", "text-slate-800"],
-        ["text-slate-300", "text-slate-600"],
-        ["text-slate-400", "text-slate-500"]
+    (function upgradeAdaptiveTheme() {
+      const swaps = [
+        ["bg-slate-900/90", "bg-white/95 dark:bg-slate-900/90"],
+        ["bg-slate-900", "bg-white dark:bg-slate-900 shadow-sm"],
+        ["bg-slate-950/60", "bg-slate-100 dark:bg-slate-950/60"],
+        ["bg-slate-950", "bg-slate-50 dark:bg-slate-950"],
+        ["bg-slate-800/90", "bg-slate-100 dark:bg-slate-800/90"],
+        ["bg-slate-800", "bg-slate-100 dark:bg-slate-800"],
+        ["hover:bg-slate-700", "hover:bg-slate-200 dark:hover:bg-slate-700"],
+        ["border-slate-800", "border-slate-200 dark:border-slate-800"],
+        ["border-slate-700/80", "border-slate-200 dark:border-slate-700/80"],
+        ["border-slate-700", "border-slate-300 dark:border-slate-700"],
+        ["divide-slate-800/80", "divide-slate-200 dark:divide-slate-800/80"],
+        ["text-slate-300", "text-slate-700 dark:text-slate-300"],
+        ["text-slate-400", "text-slate-500 dark:text-slate-400"]
       ];
-      document.querySelectorAll("*").forEach(el => {
-        if (el.tagName === "SCRIPT" || el.tagName === "STYLE") return;
+      document.querySelectorAll("*").forEach((el) => {
+        if (el.tagName === "SCRIPT" || el.tagName === "STYLE" || typeof el.className !== "string") return;
         let cls = el.className;
-        if (typeof cls !== "string" || !cls) return;
-        map.forEach(([dark, light]) => { cls = cls.split(dark).join(light); });
+        if (!cls || cls.includes("dark:")) return;
+        swaps.forEach(([oldCls, newCls]) => {
+          cls = cls.split(oldCls).join(newCls);
+        });
         if (cls.includes("text-white") && !cls.includes("bg-sky-600") && !cls.includes("bg-emerald-600")) {
-          cls = cls.split("text-white").join("text-slate-900");
+          cls = cls.split("text-white").join("text-slate-900 dark:text-white");
         }
         el.className = cls;
       });
@@ -327,7 +330,6 @@
           mode: stock.dataSource === "live-eodhd" ? "LIVE EODHD" : stock.dataSource === "live-yahoo" ? "LIVE YAHOO" : "SUPABASE CACHE",
           isLiveFeed: true,
           ...buildSeriesFromArrays(stock.liveCloses, stock.liveVolumes, null, stock.liveDates)
-          liveDates: apiItem.dates, inside mergeApiStocksIntoCatalog()
         };
       }
 
@@ -521,8 +523,9 @@
           minLiquidity: MIN_LIQUIDITY_BY_MARKET[apiItem.market] || 500000,
           defaultScenario: "GOLDEN_CROSS",
           seed: apiItem.ticker.split("").reduce((acc, ch) => acc + ch.charCodeAt(0), 0),
+          liveDates: apiItem.dates,
           liveCloses: apiItem.closes,
-                    liveVolumes: apiItem.volumes,
+          liveVolumes: apiItem.volumes,
           dataSource: apiItem.source || "live-hybrid",
           updatedAt: apiItem.updatedAt || new Date().toISOString(),
           isCustom: markAsCustom || (existingIdx >= 0 ? Boolean(STOCK_CATALOG[existingIdx].isCustom) : false)
