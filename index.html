@@ -4,335 +4,230 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Stock Technical Entry Visualizer (US • SGX • Bursa)</title>
-
   <link rel="manifest" href="/manifest.json" />
   <meta name="theme-color" content="#0f172a" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="EntryViz" />
   <link rel="apple-touch-icon" href="/icons/icon-192.png" />
-
-  <style>
-    :root {
-      --bg-950: #020617;
-      --bg-900: #0f172a;
-      --bg-850: #1e293b;
-      --border: #334155;
-      --text-main: #f8fafc;
-      --text-muted: #94a3b8;
-      --sky: #0284c7;
-      --sky-light: #38bdf8;
-      --emerald: #10b981;
-      --amber: #f59e0b;
-      --rose: #f43f5e;
-    }
-    * { box-sizing: border-box; }
-    body {
-      margin: 0;
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-      background: var(--bg-950);
-      color: var(--text-main);
-      line-height: 1.45;
-    }
-    header {
-      background: var(--bg-900);
-      border-bottom: 1px solid var(--border);
-      padding: 14px 20px;
-      position: sticky;
-      top: 0;
-      z-index: 20;
-    }
-    .container { max-width: 1240px; margin: 0 auto; }
-    .header-flex { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; }
-    h1 { margin: 0; font-size: 1.15rem; }
-    .sub { font-size: 0.78rem; color: var(--text-muted); margin-top: 2px; }
-    .badge {
-      display: inline-block;
-      padding: 2px 8px;
-      border-radius: 6px;
-      font-size: 0.7rem;
-      font-weight: 700;
-      text-transform: uppercase;
-      letter-spacing: 0.04em;
-    }
-    .badge-live { background: rgba(16,185,129,0.18); color: #6ee7b7; border: 1px solid rgba(16,185,129,0.4); }
-    .badge-demo { background: rgba(245,158,11,0.18); color: #fcd34d; border: 1px solid rgba(245,158,11,0.4); }
-    .badge-offline { background: rgba(244,63,94,0.18); color: #fda4af; border: 1px solid rgba(244,63,94,0.4); }
-    .badge-strong { background: rgba(16,185,129,0.2); color: #6ee7b7; border: 1px solid rgba(16,185,129,0.4); }
-    .badge-buy { background: rgba(56,189,248,0.2); color: #7dd3fc; border: 1px solid rgba(56,189,248,0.4); }
-    .badge-watch { background: rgba(245,158,11,0.2); color: #fcd34d; border: 1px solid rgba(245,158,11,0.4); }
-    .badge-avoid { background: rgba(244,63,94,0.2); color: #fda4af; border: 1px solid rgba(244,63,94,0.4); }
-
-    .ts-pill {
-      display: inline-flex;
-      align-items: center;
-      gap: 5px;
-      font-size: 0.72rem;
-      font-weight: 600;
-      color: #cbd5e1;
-      background: rgba(30,41,59,0.95);
-      border: 1px solid var(--border);
-      padding: 2px 9px;
-      border-radius: 6px;
-    }
-    .ts-dot {
-      width: 6px;
-      height: 6px;
-      border-radius: 50%;
-      background: #10b981;
-      display: inline-block;
-    }
-
-    .btn-group { display: flex; flex-wrap: wrap; gap: 6px; }
-    button {
-      cursor: pointer;
-      border: 1px solid var(--border);
-      background: var(--bg-850);
-      color: var(--text-muted);
-      padding: 6px 12px;
-      border-radius: 8px;
-      font-size: 0.78rem;
-      font-weight: 600;
-      transition: 0.15s;
-    }
-    button:hover { border-color: var(--sky-light); color: #fff; }
-    button.active { background: var(--sky); border-color: var(--sky); color: #fff; }
-
-    main { padding: 18px 20px 40px; }
-    .card {
-      background: var(--bg-900);
-      border: 1px solid var(--border);
-      border-radius: 12px;
-      padding: 16px;
-      margin-bottom: 16px;
-    }
-    .grid-controls { display: grid; grid-template-columns: 1fr 1.4fr; gap: 16px; align-items: end; }
-    .grid-kpi { display: grid; grid-template-columns: repeat(5, 1fr); gap: 12px; margin-bottom: 16px; }
-    .grid-main { display: grid; grid-template-columns: 1.8fr 1fr; gap: 16px; }
-    @media (max-width: 960px) {
-      .grid-controls, .grid-main { grid-template-columns: 1fr; }
-      .grid-kpi { grid-template-columns: repeat(2, 1fr); }
-    }
-    label.field-label {
-      display: block;
-      font-size: 0.72rem;
-      text-transform: uppercase;
-      letter-spacing: 0.05em;
-      color: var(--text-muted);
-      margin-bottom: 6px;
-      font-weight: 700;
-    }
-    select {
-      width: 100%;
-      background: var(--bg-950);
-      color: #fff;
-      border: 1px solid var(--border);
-      border-radius: 8px;
-      padding: 8px 10px;
-      font-size: 0.88rem;
-    }
-    .kpi-box {
-      background: var(--bg-900);
-      border: 1px solid var(--border);
-      border-radius: 12px;
-      padding: 12px 14px;
-    }
-    .kpi-title { font-size: 0.7rem; text-transform: uppercase; color: var(--text-muted); }
-    .kpi-val { font-size: 1.25rem; font-weight: 800; margin: 4px 0 2px; }
-    .kpi-sub { font-size: 0.75rem; color: var(--text-muted); }
-
-    canvas { width: 100%; display: block; background: var(--bg-950); border-radius: 8px; border: 1px solid #1e293b; }
-    .slider-row { margin-bottom: 14px; }
-    .slider-head { display: flex; justify-content: space-between; font-size: 0.8rem; margin-bottom: 4px; }
-    input[type="range"] { width: 100%; accent-color: var(--sky-light); }
-
-    .check-item {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      padding: 8px 10px;
-      border-radius: 8px;
-      background: var(--bg-950);
-      border: 1px solid #1e293b;
-      margin-bottom: 8px;
-      font-size: 0.8rem;
-    }
-    .check-pass { color: #6ee7b7; font-weight: 700; }
-    .check-fail { color: #fda4af; font-weight: 700; }
-
-    table { width: 100%; border-collapse: collapse; font-size: 0.82rem; }
-    th, td { text-align: left; padding: 10px 8px; border-bottom: 1px solid #1e293b; }
-    th { color: var(--text-muted); font-size: 0.72rem; text-transform: uppercase; }
-    tr.watch-row { cursor: pointer; }
-    tr.watch-row:hover { background: rgba(56,189,248,0.08); }
-    tr.watch-row.selected { background: rgba(2,132,199,0.2); }
-    .text-green { color: #34d399; }
-    .text-red { color: #fb7185; }
-  </style>
+  <script src="https://tailwindcss.com"></script>
+  <script src="https://jsdelivr.net"></script>
 </head>
-<body>
-  <header>
-    <div class="container header-flex">
+<body class="bg-slate-950 text-slate-100 min-h-screen antialiased selection:bg-sky-500 selection:text-white">
+
+  <header class="border-b border-slate-800 bg-slate-900/90 sticky top-0 z-30 backdrop-blur">
+    <div class="max-w-7xl mx-auto px-4 py-3 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
       <div>
-        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-          <h1>Stock Technical Entry Visualizer</h1>
-          <span id="dataSourceBadge" class="badge badge-demo">Initializing...</span>
-          <span id="lastUpdatedBadge" class="ts-pill" style="display:none;">
-            <span class="ts-dot"></span>
+        <div class="flex flex-wrap items-center gap-2">
+          <h1 class="text-lg font-bold tracking-tight text-white">Stock Technical Entry Visualizer</h1>
+          <span id="feedStatusBadge" class="px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wider rounded bg-slate-800 text-slate-300 border border-slate-700">CONNECTING...</span>
+          <span id="lastUpdatedBadge" class="hidden px-2 py-0.5 text-[11px] font-medium rounded bg-slate-800/90 text-slate-300 border border-slate-700/80 flex items-center gap-1.5">
+            <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
             <span id="lastUpdatedText">Last Updated: —</span>
           </span>
-          <button id="refreshBtn" style="padding:3px 9px;font-size:0.72rem;" title="Reload from Supabase cache or force live fetch">Reload Cache</button>
+          <button id="refreshFeedBtn" class="px-2 py-0.5 text-[11px] font-semibold rounded bg-slate-800 hover:bg-slate-700 text-sky-300 border border-slate-700 transition">Reload Cache</button>
         </div>
-        <div id="dataSourceNotice" class="sub">Connecting to Netlify serverless functions (/.netlify/functions/get-stocks &amp; screen-stocks)...</div>
+        <p id="feedNoticeText" class="text-xs text-slate-400 mt-0.5">EMA 25 / EMA 50 Trend, Entry Zone &amp; Stop-Loss Visualizer (Educational Reference Only — Not Financial Advice)</p>
       </div>
-
-      <div class="btn-group" id="marketFilters">
-        <button class="market-pill active" data-market="ALL">All Markets</button>
-        <button class="market-pill" data-market="US">US</button>
-        <button class="market-pill" data-market="SGX">SGX</button>
-        <button class="market-pill" data-market="BURSA">Bursa Malaysia</button>
+      <div id="marketFilters" class="flex flex-wrap items-center gap-1.5">
+        <button data-market="ALL" class="market-pill px-3 py-1.5 rounded-lg text-xs font-semibold bg-sky-600 text-white transition">All Markets</button>
+        <button data-market="US" class="market-pill px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-800 text-slate-300 hover:bg-slate-700 transition">US</button>
+        <button data-market="SGX" class="market-pill px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-800 text-slate-300 hover:bg-slate-700 transition">SGX</button>
+        <button data-market="BURSA" class="market-pill px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-800 text-slate-300 hover:bg-slate-700 transition">Bursa Malaysia</button>
       </div>
     </div>
   </header>
 
-  <main class="container">
-    <section class="card grid-controls">
-      <div>
-        <label class="field-label" for="stockSelect">Active Security</label>
-        <select id="stockSelect"></select>
-        <div id="stockMetaSub" class="sub" style="margin-top:6px;"></div>
+  <main class="max-w-7xl mx-auto px-4 py-5 space-y-5">
+    <section class="bg-slate-900 border border-slate-800 rounded-xl p-4 grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+      <div class="lg:col-span-5 space-y-2">
+        <div>
+          <label for="stockSelect" class="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1">Active Security (Filtered Watchlist)</label>
+          <select id="stockSelect" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-sky-500"></select>
+          <p id="stockMetaSub" class="text-xs text-slate-400 mt-1"></p>
+        </div>
+        <form id="addTickerForm" class="flex items-center gap-1.5 pt-1">
+          <input id="customTickerInput" type="text" placeholder="Add ticker (e.g. TSLA, S63.SI, 4863.KL)" class="flex-1 bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-sky-500" />
+          <button type="submit" id="addTickerBtn" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-emerald-600 hover:bg-emerald-500 text-white transition whitespace-nowrap">+ Add</button>
+          <button type="button" id="clearCustomBtn" class="hidden px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-slate-800 hover:bg-rose-900/60 text-rose-300 border border-slate-700 transition whitespace-nowrap">Clear Custom</button>
+        </form>
+        <p id="addTickerStatus" class="text-[11px] text-slate-400 hidden"></p>
+      </div>
+      <div class="lg:col-span-7">
+        <span class="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1">Data Mode / Scenario Override (60-Session Series)</span>
+        <div id="scenarioButtons" class="flex flex-wrap gap-1.5">
+          <button data-scenario="AUTO" class="scenario-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-sky-600 text-white transition">Auto (Live / Default)</button>
+          <button data-scenario="GOLDEN_CROSS" class="scenario-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-800 text-slate-300 hover:bg-slate-700 transition">Golden Cross Breakout</button>
+          <button data-scenario="PULLBACK_BOUNCE" class="scenario-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-800 text-slate-300 hover:bg-slate-700 transition">EMA 25 Pullback Bounce</button>
+          <button data-scenario="SIDEWAYS" class="scenario-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-800 text-slate-300 hover:bg-slate-700 transition">Sideways Chop</button>
+          <button data-scenario="DOWNTREND" class="scenario-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-800 text-slate-300 hover:bg-slate-700 transition">Downtrend</button>
+        </div>
+      </div>
+    </section>
+    <section class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3">
+      <div class="bg-slate-900 border border-slate-800 rounded-xl p-3.5">
+        <div id="kpiCloseLabel" class="text-[11px] uppercase tracking-wider text-slate-400">Latest Close</div>
+        <div id="kpiClose" class="text-xl font-bold text-white mt-1">-</div>
+        <div id="kpiDayChange" class="text-xs mt-0.5 text-slate-400">-</div>
+      </div>
+      <div class="bg-slate-900 border border-slate-800 rounded-xl p-3.5">
+        <div class="text-[11px] uppercase tracking-wider text-slate-400">EMA 25 vs EMA 50</div>
+        <div id="kpiEmaSpread" class="text-xl font-bold text-white mt-1">-</div>
+        <div id="kpiEmaValues" class="text-xs mt-0.5 text-slate-400">-</div>
+      </div>
+      <div class="bg-slate-900 border border-slate-800 rounded-xl p-3.5">
+        <div class="text-[11px] uppercase tracking-wider text-slate-400">Volume Ratio (20D)</div>
+        <div id="kpiVolRatio" class="text-xl font-bold text-white mt-1">-</div>
+        <div id="kpiVolRaw" class="text-xs mt-0.5 text-slate-400">-</div>
+      </div>
+      <div class="bg-slate-900 border border-slate-800 rounded-xl p-3.5">
+        <div class="text-[11px] uppercase tracking-wider text-slate-400">Liquidity Check</div>
+        <div id="kpiLiquidity" class="text-xl font-bold mt-1">-</div>
+        <div id="kpiLiquiditySub" class="text-xs mt-0.5 text-slate-400">-</div>
+      </div>
+      <div class="bg-slate-900 border border-slate-800 rounded-xl p-3.5">
+        <div class="text-[11px] uppercase tracking-wider text-slate-400">Tech Entry / Cut-Off</div>
+        <div id="kpiBuyPoint" class="text-base font-bold text-emerald-400 mt-1">-</div>
+        <div id="kpiCutOff" class="text-xs mt-0.5 text-rose-400 font-medium">-</div>
+      </div>
+      <div class="bg-slate-900 border border-slate-800 rounded-xl p-3.5 flex flex-col justify-between">
+        <div class="text-[11px] uppercase tracking-wider text-slate-400">Engine Signal</div>
+        <div class="mt-1"><span id="kpiVerdictBadge" class="inline-block px-2.5 py-1 rounded-md text-sm font-bold">-</span></div>
+        <div id="kpiSetupLabel" class="text-xs mt-1 text-slate-300 font-medium">-</div>
+      </div>
+    </section>
+
+    <section class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+      <div class="lg:col-span-8 bg-slate-900 border border-slate-800 rounded-xl p-4 space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 id="chartHeaderTitle" class="text-sm font-bold text-white">Price, EMA 25/50 &amp; Entry Markers</h2>
+            <p class="text-xs text-slate-400">60-session series • Green diamonds mark qualifying entry bars • Dashed red = Cut-off reference</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-3 text-xs text-slate-300">
+            <span class="flex items-center gap-1"><span class="w-3 h-0.5 bg-slate-100 inline-block"></span> Close</span>
+            <span class="flex items-center gap-1"><span class="w-3 h-0.5 bg-sky-400 inline-block"></span> EMA 25</span>
+            <span class="flex items-center gap-1"><span class="w-3 h-0.5 bg-amber-400 inline-block"></span> EMA 50</span>
+            <span class="flex items-center gap-1"><span class="w-3 h-0.5 bg-rose-500 inline-block"></span> Cut-Off</span>
+            <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rotate-45 bg-emerald-400 inline-block"></span> Entry</span>
+          </div>
+        </div>
+        <div class="h-64 w-full"><canvas id="priceChart"></canvas></div>
+        <div class="border-t border-slate-800 pt-2">
+          <div class="flex items-center justify-between text-xs text-slate-400 mb-1">
+            <span>Daily Volume &amp; 20-Day Moving Average</span>
+            <span>Bright Green = Surge Entry • Blue = Up Bar • Red = Down Bar</span>
+          </div>
+          <div class="h-36 w-full"><canvas id="volumeChart"></canvas></div>
+        </div>
       </div>
 
-      <div>
-        <label class="field-label">Scenario Override (60-Session Series)</label>
-        <div class="btn-group" id="scenarioButtons">
-          <button class="scenario-btn active" data-scenario="AUTO">Auto (Feed / Default)</button>
-          <button class="scenario-btn" data-scenario="GOLDEN_CROSS">Golden Cross Breakout</button>
-          <button class="scenario-btn" data-scenario="PULLBACK_BOUNCE">EMA 25 Pullback Bounce</button>
-          <button class="scenario-btn" data-scenario="SIDEWAYS">Sideways Chop</button>
-          <button class="scenario-btn" data-scenario="DOWNTREND">Downtrend</button>
+      <div class="lg:col-span-4 space-y-5">
+        <div class="bg-slate-900 border border-slate-800 rounded-xl p-4 space-y-4">
+          <div class="flex items-center justify-between">
+            <h2 class="text-sm font-bold text-white">Live Rule Thresholds</h2>
+            <button id="resetRulesBtn" class="text-xs text-sky-400 hover:text-sky-300">Reset Defaults</button>
+          </div>
+          <div>
+            <div class="flex justify-between text-xs mb-1"><span class="text-slate-300">Golden Cross Vol Multiplier</span><span id="gcVolVal" class="font-mono font-bold text-sky-400">1.50x</span></div>
+            <input id="gcVolSlider" type="range" min="1.0" max="3.0" step="0.05" value="1.50" class="w-full accent-sky-500" />
+          </div>
+          <div>
+            <div class="flex justify-between text-xs mb-1"><span class="text-slate-300">Pullback Band Tolerance (%)</span><span id="pbTolVal" class="font-mono font-bold text-sky-400">2.00%</span></div>
+            <input id="pbTolSlider" type="range" min="0.5" max="5.0" step="0.25" value="2.0" class="w-full accent-sky-500" />
+          </div>
+          <div>
+            <div class="flex justify-between text-xs mb-1"><span class="text-slate-300">Pullback Bounce Vol Multiplier</span><span id="pbVolVal" class="font-mono font-bold text-sky-400">1.20x</span></div>
+            <input id="pbVolSlider" type="range" min="0.8" max="2.5" step="0.05" value="1.20" class="w-full accent-sky-500" />
+          </div>
+        </div>
+        <div class="bg-slate-900 border border-slate-800 rounded-xl p-4 space-y-3">
+          <h2 class="text-sm font-bold text-white">4-Point Entry Checklist</h2>
+          <ul id="ruleChecklist" class="space-y-2.5 text-xs"></ul>
         </div>
       </div>
     </section>
 
-    <section class="grid-kpi">
-      <div class="kpi-box">
-        <div class="kpi-title">Latest Close</div>
-        <div id="kpiClose" class="kpi-val">-</div>
-        <div id="kpiDayChange" class="kpi-sub">-</div>
-      </div>
-      <div class="kpi-box">
-        <div class="kpi-title">EMA 25 vs EMA 50</div>
-        <div id="kpiEmaSpread" class="kpi-val">-</div>
-        <div id="kpiEmaValues" class="kpi-sub">-</div>
-      </div>
-      <div class="kpi-box">
-        <div class="kpi-title">Volume Ratio (vs 20D)</div>
-        <div id="kpiVolRatio" class="kpi-val">-</div>
-        <div id="kpiVolRaw" class="kpi-sub">-</div>
-      </div>
-      <div class="kpi-box">
-        <div class="kpi-title">Daily Liquidity Check</div>
-        <div id="kpiLiquidity" class="kpi-val">-</div>
-        <div id="kpiLiquiditySub" class="kpi-sub">-</div>
-      </div>
-      <div class="kpi-box">
-        <div class="kpi-title">Screener Verdict</div>
-        <div style="margin:4px 0;"><span id="kpiVerdictBadge" class="badge">-</span></div>
-        <div id="kpiSetupLabel" class="kpi-sub">-</div>
-      </div>
-    </section>
-
-    <section class="grid-main">
-      <div class="card">
-        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;flex-wrap:wrap;gap:6px;">
-          <strong id="chartHeaderTitle" style="font-size:0.92rem;">Price, EMA 25/50 &amp; Entry Markers</strong>
-          <span class="sub">White: Close • Blue: EMA 25 • Amber: EMA 50 • Green Diamond: Entry</span>
+    <section class="bg-slate-900 border border-slate-800 rounded-xl overflow-hidden">
+      <div class="px-4 py-3 border-b border-slate-800 flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <h2 class="text-sm font-bold text-white">Quick Compare Watchlist (Click Row to Inspect)</h2>
+          <p class="text-xs text-slate-400">Technical Entry &amp; Cut-Off levels calculated from EMA 25/50 structure (Educational Reference Only)</p>
         </div>
-        <canvas id="priceChart" width="760" height="270"></canvas>
-
-        <div style="display:flex;justify-content:space-between;align-items:center;margin:12px 0 6px;flex-wrap:wrap;gap:6px;">
-          <strong style="font-size:0.84rem;">Daily Volume &amp; 20-Day Average</strong>
-          <span class="sub">Green: Surge Confirmation • Blue: Up Bar • Red: Down Bar</span>
-        </div>
-        <canvas id="volumeChart" width="760" height="145"></canvas>
-      </div>
-
-      <div>
-        <div class="card">
-          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
-            <strong style="font-size:0.9rem;">Live Rule Thresholds</strong>
-            <button id="resetRulesBtn" style="padding:3px 8px;font-size:0.72rem;">Reset</button>
-          </div>
-
-          <div class="slider-row">
-            <div class="slider-head">
-              <span>Golden Cross Vol Multiplier</span>
-              <strong id="gcVolVal" style="color:var(--sky-light);">1.50x</strong>
-            </div>
-            <input id="gcVolSlider" type="range" min="1.0" max="3.0" step="0.05" value="1.50" />
-          </div>
-
-          <div class="slider-row">
-            <div class="slider-head">
-              <span>Pullback Band Tolerance (%)</span>
-              <strong id="pbTolVal" style="color:var(--sky-light);">2.00%</strong>
-            </div>
-            <input id="pbTolSlider" type="range" min="0.5" max="5.0" step="0.25" value="2.00" />
-          </div>
-
-          <div class="slider-row" style="margin-bottom:0;">
-            <div class="slider-head">
-              <span>Pullback Bounce Vol Multiplier</span>
-              <strong id="pbVolVal" style="color:var(--sky-light);">1.20x</strong>
-            </div>
-            <input id="pbVolSlider" type="range" min="0.8" max="2.5" step="0.05" value="1.20" />
-          </div>
-        </div>
-
-        <div class="card">
-          <strong style="display:block;font-size:0.9rem;margin-bottom:10px;">4-Point Entry Checklist</strong>
-          <div id="ruleChecklist"></div>
+        <div class="flex items-center gap-3">
+          <label class="flex items-center gap-1.5 text-xs text-slate-300 cursor-pointer select-none">
+            <input id="buyOnlyCheckbox" type="checkbox" class="accent-emerald-500 rounded" />
+            <span>Buy Signals Only</span>
+          </label>
+          <span id="tableCountBadge" class="text-xs text-slate-400"></span>
         </div>
       </div>
-    </section>
-
-    <section class="card" style="overflow-x:auto;">
-      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;flex-wrap:wrap;gap:6px;">
-        <strong style="font-size:0.92rem;">Quick Compare Watchlist (Click Row to Inspect)</strong>
-        <span id="tableCountBadge" class="sub"></span>
+      <div class="overflow-x-auto">
+        <table class="w-full text-left border-collapse text-xs">
+          <thead>
+            <tr class="bg-slate-950/60 text-slate-400 border-b border-slate-800 uppercase tracking-wider">
+              <th class="py-2.5 px-4">Ticker</th>
+              <th class="py-2.5 px-4">Market</th>
+              <th class="py-2.5 px-4 text-right">Close</th>
+              <th class="py-2.5 px-4 text-right text-emerald-400">Tech Entry Ref</th>
+              <th class="py-2.5 px-4 text-right text-rose-400">Cut-Off Ref</th>
+              <th class="py-2.5 px-4 text-right">Vol Ratio</th>
+              <th class="py-2.5 px-4">Liquidity</th>
+              <th class="py-2.5 px-4">Signal</th>
+              <th class="py-2.5 px-4 text-right">Action</th>
+            </tr>
+          </thead>
+          <tbody id="compareTableBody" class="divide-y divide-slate-800/80"></tbody>
+        </table>
       </div>
-      <table>
-        <thead>
-          <tr>
-            <th>Ticker</th>
-            <th>Market</th>
-            <th>Close</th>
-            <th>Vol Ratio</th>
-            <th>Liquidity</th>
-            <th>Setup</th>
-            <th>Verdict</th>
-          </tr>
-        </thead>
-        <tbody id="compareTableBody"></tbody>
-      </table>
     </section>
   </main>
-
   <script>
-    const OFFLINE_FALLBACK_STOCKS = [
-      { ticker: "NVDA.US", name: "NVIDIA Corp.", market: "US", currency: "$", basePrice: 138.50, dailyValueTraded: 28500000000, minLiquidity: 5000000, defaultScenario: "GOLDEN_CROSS", seed: 101 },
-      { ticker: "AAPL.US", name: "Apple Inc.", market: "US", currency: "$", basePrice: 229.40, dailyValueTraded: 9400000000, minLiquidity: 5000000, defaultScenario: "PULLBACK_BOUNCE", seed: 102 },
-      { ticker: "MSFT.US", name: "Microsoft Corp.", market: "US", currency: "$", basePrice: 418.20, dailyValueTraded: 7800000000, minLiquidity: 5000000, defaultScenario: "SIDEWAYS", seed: 103 },
-      { ticker: "D05.SI", name: "DBS Group Holdings", market: "SGX", currency: "S$", basePrice: 43.20, dailyValueTraded: 145000000, minLiquidity: 500000, defaultScenario: "GOLDEN_CROSS", seed: 201 },
-      { ticker: "O39.SI", name: "OCBC Bank", market: "SGX", currency: "S$", basePrice: 16.65, dailyValueTraded: 68000000, minLiquidity: 500000, defaultScenario: "PULLBACK_BOUNCE", seed: 202 },
-      { ticker: "A17U.SI", name: "CapitaLand Ascendas REIT", market: "SGX", currency: "S$", basePrice: 2.68, dailyValueTraded: 24000000, minLiquidity: 500000, defaultScenario: "DOWNTREND", seed: 203 },
-      { ticker: "1155.KL", name: "Maybank", market: "BURSA", currency: "RM", basePrice: 10.48, dailyValueTraded: 82000000, minLiquidity: 1000000, defaultScenario: "GOLDEN_CROSS", seed: 301 },
-      { ticker: "5347.KL", name: "Tenaga Nasional", market: "BURSA", currency: "RM", basePrice: 14.20, dailyValueTraded: 54000000, minLiquidity: 1000000, defaultScenario: "PULLBACK_BOUNCE", seed: 302 },
-      { ticker: "1295.KL", name: "Public Bank", market: "BURSA", currency: "RM", basePrice: 4.52, dailyValueTraded: 61000000, minLiquidity: 1000000, defaultScenario: "SIDEWAYS", seed: 303 }
+    const MIN_LIQUIDITY_BY_MARKET = { US: 5000000, SGX: 500000, BURSA: 1000000 };
+    const CUSTOM_STORAGE_KEY = "entryviz_custom_tickers_v1";
+
+    const INITIAL_STOCKS = [
+      { ticker: "NVDA.US", name: "NVIDIA Corp.", market: "US", currency: "$", basePrice: 138.50, dailyValueTraded: 28500000000, minLiquidity: 5000000, defaultScenario: "GOLDEN_CROSS", seed: 101, dataSource: "offline" },
+      { ticker: "AAPL.US", name: "Apple Inc.", market: "US", currency: "$", basePrice: 229.40, dailyValueTraded: 9400000000, minLiquidity: 5000000, defaultScenario: "PULLBACK_BOUNCE", seed: 102, dataSource: "offline" },
+      { ticker: "MSFT.US", name: "Microsoft Corp.", market: "US", currency: "$", basePrice: 418.20, dailyValueTraded: 7800000000, minLiquidity: 5000000, defaultScenario: "SIDEWAYS", seed: 103, dataSource: "offline" },
+      { ticker: "GOOGL.US", name: "Alphabet Inc.", market: "US", currency: "$", basePrice: 192.00, dailyValueTraded: 5200000000, minLiquidity: 5000000, defaultScenario: "GOLDEN_CROSS", seed: 104, dataSource: "offline" },
+      { ticker: "AMZN.US", name: "Amazon.com Inc.", market: "US", currency: "$", basePrice: 215.00, dailyValueTraded: 6800000000, minLiquidity: 5000000, defaultScenario: "PULLBACK_BOUNCE", seed: 105, dataSource: "offline" },
+      { ticker: "META.US", name: "Meta Platforms", market: "US", currency: "$", basePrice: 595.00, dailyValueTraded: 6900000000, minLiquidity: 5000000, defaultScenario: "GOLDEN_CROSS", seed: 106, dataSource: "offline" },
+      { ticker: "TSM.US", name: "TSMC (ADR)", market: "US", currency: "$", basePrice: 198.00, dailyValueTraded: 4100000000, minLiquidity: 5000000, defaultScenario: "PULLBACK_BOUNCE", seed: 107, dataSource: "offline" },
+      { ticker: "AVGO.US", name: "Broadcom Inc.", market: "US", currency: "$", basePrice: 225.00, dailyValueTraded: 5400000000, minLiquidity: 5000000, defaultScenario: "GOLDEN_CROSS", seed: 108, dataSource: "offline" },
+      { ticker: "AMD.US", name: "AMD", market: "US", currency: "$", basePrice: 132.00, dailyValueTraded: 4900000000, minLiquidity: 5000000, defaultScenario: "DOWNTREND", seed: 109, dataSource: "offline" },
+      { ticker: "JPM.US", name: "JPMorgan Chase", market: "US", currency: "$", basePrice: 242.00, dailyValueTraded: 2100000000, minLiquidity: 5000000, defaultScenario: "SIDEWAYS", seed: 110, dataSource: "offline" },
+
+      { ticker: "D05.SI", name: "DBS Group", market: "SGX", currency: "S$", basePrice: 43.20, dailyValueTraded: 145000000, minLiquidity: 500000, defaultScenario: "GOLDEN_CROSS", seed: 201, dataSource: "offline" },
+      { ticker: "O39.SI", name: "OCBC Bank", market: "SGX", currency: "S$", basePrice: 16.65, dailyValueTraded: 68000000, minLiquidity: 500000, defaultScenario: "PULLBACK_BOUNCE", seed: 202, dataSource: "offline" },
+      { ticker: "U11.SI", name: "UOB", market: "SGX", currency: "S$", basePrice: 36.40, dailyValueTraded: 52000000, minLiquidity: 500000, defaultScenario: "GOLDEN_CROSS", seed: 203, dataSource: "offline" },
+      { ticker: "A17U.SI", name: "CapitaLand Ascendas REIT", market: "SGX", currency: "S$", basePrice: 2.68, dailyValueTraded: 24000000, minLiquidity: 500000, defaultScenario: "DOWNTREND", seed: 204, dataSource: "offline" },
+      { ticker: "C38U.SI", name: "CapitaLand Int. Comm. Trust", market: "SGX", currency: "S$", basePrice: 2.04, dailyValueTraded: 28000000, minLiquidity: 500000, defaultScenario: "PULLBACK_BOUNCE", seed: 205, dataSource: "offline" },
+      { ticker: "Z74.SI", name: "Singtel", market: "SGX", currency: "S$", basePrice: 3.18, dailyValueTraded: 41000000, minLiquidity: 500000, defaultScenario: "SIDEWAYS", seed: 206, dataSource: "offline" },
+      { ticker: "C6L.SI", name: "Singapore Airlines", market: "SGX", currency: "S$", basePrice: 6.45, dailyValueTraded: 22000000, minLiquidity: 500000, defaultScenario: "PULLBACK_BOUNCE", seed: 207, dataSource: "offline" },
+      { ticker: "S68.SI", name: "SGX Group", market: "SGX", currency: "S$", basePrice: 12.60, dailyValueTraded: 19000000, minLiquidity: 500000, defaultScenario: "GOLDEN_CROSS", seed: 208, dataSource: "offline" },
+      { ticker: "BN4.SI", name: "Keppel Ltd", market: "SGX", currency: "S$", basePrice: 6.80, dailyValueTraded: 16000000, minLiquidity: 500000, defaultScenario: "SIDEWAYS", seed: 209, dataSource: "offline" },
+      { ticker: "U96.SI", name: "Sembcorp Industries", market: "SGX", currency: "S$", basePrice: 5.55, dailyValueTraded: 18000000, minLiquidity: 500000, defaultScenario: "GOLDEN_CROSS", seed: 210, dataSource: "offline" },
+
+      { ticker: "1155.KL", name: "Maybank", market: "BURSA", currency: "RM", basePrice: 10.48, dailyValueTraded: 82000000, minLiquidity: 1000000, defaultScenario: "GOLDEN_CROSS", seed: 301, dataSource: "offline" },
+      { ticker: "5347.KL", name: "Tenaga Nasional", market: "BURSA", currency: "RM", basePrice: 14.20, dailyValueTraded: 54000000, minLiquidity: 1000000, defaultScenario: "PULLBACK_BOUNCE", seed: 302, dataSource: "offline" },
+      { ticker: "1295.KL", name: "Public Bank", market: "BURSA", currency: "RM", basePrice: 4.52, dailyValueTraded: 61000000, minLiquidity: 1000000, defaultScenario: "SIDEWAYS", seed: 303, dataSource: "offline" },
+      { ticker: "1023.KL", name: "CIMB Group", market: "BURSA", currency: "RM", basePrice: 8.15, dailyValueTraded: 48000000, minLiquidity: 1000000, defaultScenario: "GOLDEN_CROSS", seed: 304, dataSource: "offline" },
+      { ticker: "5225.KL", name: "IHH Healthcare", market: "BURSA", currency: "RM", basePrice: 7.25, dailyValueTraded: 22000000, minLiquidity: 1000000, defaultScenario: "PULLBACK_BOUNCE", seed: 305, dataSource: "offline" },
+      { ticker: "4707.KL", name: "Nestlé (Malaysia)", market: "BURSA", currency: "RM", basePrice: 98.50, dailyValueTraded: 8500000, minLiquidity: 1000000, defaultScenario: "DOWNTREND", seed: 306, dataSource: "offline" },
+      { ticker: "5183.KL", name: "Petronas Chemicals", market: "BURSA", currency: "RM", basePrice: 5.10, dailyValueTraded: 19000000, minLiquidity: 1000000, defaultScenario: "DOWNTREND", seed: 307, dataSource: "offline" },
+      { ticker: "6012.KL", name: "Maxis Bhd", market: "BURSA", currency: "RM", basePrice: 3.65, dailyValueTraded: 12000000, minLiquidity: 1000000, defaultScenario: "SIDEWAYS", seed: 308, dataSource: "offline" },
+      { ticker: "5296.KL", name: "MR DIY Group", market: "BURSA", currency: "RM", basePrice: 1.88, dailyValueTraded: 21000000, minLiquidity: 1000000, defaultScenario: "PULLBACK_BOUNCE", seed: 309, dataSource: "offline" },
+      { ticker: "1082.KL", name: "Hong Leong Bank", market: "BURSA", currency: "RM", basePrice: 20.60, dailyValueTraded: 15000000, minLiquidity: 1000000, defaultScenario: "GOLDEN_CROSS", seed: 310, dataSource: "offline" }
     ];
 
-    const DEFAULT_MIN_LIQUIDITY = { US: 5000000, SGX: 500000, BURSA: 1000000 };
+    let STOCK_CATALOG = [...INITIAL_STOCKS];
+    let activeMarket = "ALL";
+    let activeTicker = "NVDA.US";
+    let scenarioOverride = "AUTO";
+    let buyOnlyFilter = false;
+    let priceChartInstance = null;
+    let volumeChartInstance = null;
 
     function mulberry32(seed) {
       let t = seed >>> 0;
@@ -353,16 +248,37 @@
       return ema;
     }
 
-    function synthesizeSeries(stock, mode) {
-      const rand = mulberry32((stock.seed || 101) + mode.length * 17);
+    function buildSeriesFromArrays(closes, volumes, opensOpt) {
+      const labels = closes.map((_, i) => "D" + (i + 1));
+      const opens = opensOpt || closes.map((c, i) => (i === 0 ? c : closes[i - 1]));
+      const ema25 = calculateEMA(closes, 25).map(v => Number(v.toFixed(4)));
+      const ema50 = calculateEMA(closes, 50).map(v => Number(v.toFixed(4)));
+      const avgVol20 = volumes.map((_, idx) => {
+        const start = Math.max(0, idx - 20);
+        const slice = volumes.slice(start, idx === 0 ? 1 : idx);
+        return Math.round(slice.reduce((a, b) => a + b, 0) / (slice.length || 1));
+      });
+      return { labels, opens, closes, volumes, ema25, ema50, avgVol20 };
+    }
+
+    function generateSeries(stock, override) {
+      if (override === "AUTO" && Array.isArray(stock.liveCloses) && stock.liveCloses.length >= 25) {
+        return {
+          mode: stock.dataSource === "live-eodhd" ? "LIVE EODHD" : stock.dataSource === "live-yahoo" ? "LIVE YAHOO" : "SUPABASE CACHE",
+          isLiveFeed: true,
+          ...buildSeriesFromArrays(stock.liveCloses, stock.liveVolumes)
+        };
+      }
+
+      const mode = override === "AUTO" ? stock.defaultScenario : override;
+      const rand = mulberry32((stock.seed || 100) + mode.length * 17);
       const days = 60;
       const opens = [];
       const closes = [];
       const volumes = [];
-      const basePrice = stock.basePrice || (stock.closes && stock.closes[stock.closes.length - 1]) || 50;
-      const baseVol = Math.max(250000, Math.round((stock.dailyValueTraded || 10000000) / basePrice));
+      const baseVol = Math.max(250000, Math.round((stock.dailyValueTraded || 5000000) / (stock.basePrice || 10)));
+      let price = (stock.basePrice || 10) * (mode === "DOWNTREND" ? 1.12 : mode === "SIDEWAYS" ? 0.99 : 0.86);
 
-      let price = basePrice * (mode === "DOWNTREND" ? 1.12 : mode === "SIDEWAYS" ? 0.99 : 0.86);
       for (let i = 0; i < days; i++) {
         const noise = (rand() - 0.5) * 0.012;
         let drift = 0;
@@ -385,87 +301,60 @@
         }
 
         const open = price;
-        price = Math.max(0.1, open * (1 + drift + noise));
+        price = Math.max(0.05, open * (1 + drift + noise));
         opens.push(Number(open.toFixed(2)));
         closes.push(Number(price.toFixed(2)));
         volumes.push(Math.round(baseVol * volMult));
       }
-      return { opens, closes, volumes };
+
+      return { mode, isLiveFeed: false, ...buildSeriesFromArrays(closes, volumes, opens) };
     }
 
-    function buildIndicatorSeries(stock, scenarioOverride) {
-      let opens, closes, volumes, modeLabel;
-      if (scenarioOverride === "AUTO" && Array.isArray(stock.closes) && stock.closes.length >= 50) {
-        closes = stock.closes.slice(-60);
-        volumes = (stock.volumes || []).slice(-60);
-        opens = closes.map((c, i) => (i === 0 ? c : closes[i - 1]));
-        modeLabel = stock.source === "live-eodhd" ? "LIVE EODHD" : "AUTO (DEMO FEED)";
-      } else {
-        const scenario = scenarioOverride === "AUTO" ? (stock.defaultScenario || "GOLDEN_CROSS") : scenarioOverride;
-        const synth = synthesizeSeries(stock, scenario);
-        opens = synth.opens;
-        closes = synth.closes;
-        volumes = synth.volumes;
-        modeLabel = scenario.replace("_", " ");
-      }
-
-      const labels = closes.map((_, i) => "D" + (i + 1));
-      const ema25 = calculateEMA(closes, 25).map(v => Number(v.toFixed(2)));
-      const ema50 = calculateEMA(closes, 50).map(v => Number(v.toFixed(2)));
-      const avgVol20 = volumes.map((_, idx) => {
-        const start = Math.max(0, idx - 20);
-        const slice = volumes.slice(start, idx === 0 ? 1 : idx);
-        return Math.round(slice.reduce((a, b) => a + b, 0) / slice.length);
-      });
-
-      return { modeLabel, labels, opens, closes, volumes, ema25, ema50, avgVol20 };
-    }
-
-    function evaluateLocally(stock, series, rules, remoteScreenedItem) {
+    function evaluateStock(stock, series, rules) {
       const idx = series.closes.length - 1;
       const close = series.closes[idx];
-      const prevClose = series.closes[idx - 1] || close;
+      const prevClose = series.closes[idx - 1] ?? close;
       const open = series.opens[idx];
       const e25 = series.ema25[idx];
-      const prevE25 = series.ema25[idx - 1] || e25;
+      const prevE25 = series.ema25[idx - 1] ?? e25;
       const e50 = series.ema50[idx];
-      const prevE50 = series.ema50[idx - 1] || e50;
+      const prevE50 = series.ema50[idx - 1] ?? e50;
       const vol = series.volumes[idx];
       const avgVol = series.avgVol20[idx] || 1;
       const volRatio = Number((vol / avgVol).toFixed(2));
 
-      const dailyValueTraded = stock.dailyValueTraded || Math.round(close * vol);
-      const minLiquidity = stock.minLiquidity || DEFAULT_MIN_LIQUIDITY[stock.market] || 500000;
-      const liquidityPass = dailyValueTraded >= minLiquidity;
+      const dailyValue = close * vol;
+      const minLiq = stock.minLiquidity || MIN_LIQUIDITY_BY_MARKET[stock.market] || 500000;
+      const liquidityPass = dailyValue >= minLiq;
 
       const uptrend = e25 > e50;
       const recentGoldenCross = uptrend && (prevE25 <= prevE50 || (e25 - e50) / e50 <= 0.028);
       const aboveEma25 = close > e25;
-      const distToEma25Pct = Math.abs(close - e25) / e25 * 100;
+      const distToEma25Pct = (Math.abs(close - e25) / e25) * 100;
       const nearEma25 = distToEma25Pct <= rules.pbTol;
       const greenCandle = close >= open && close >= prevClose;
 
-      const isGoldenCross = recentGoldenCross && aboveEma25 && volRatio >= rules.gcVol;
-      const isPullback = uptrend && nearEma25 && greenCandle && volRatio >= rules.pbVol;
+      const isGoldenCrossBreakout = recentGoldenCross && aboveEma25 && volRatio >= rules.gcVol;
+      const isPullbackBounce = uptrend && nearEma25 && greenCandle && volRatio >= rules.pbVol;
+
+      const techEntryRef = (isGoldenCrossBreakout || isPullbackBounce) ? close : e25;
+      const techCutOffRef = Math.min(e50 * 0.985, techEntryRef * 0.94);
 
       let verdict = "AVOID";
       let setup = "Bearish / Below Trend";
 
-      if (remoteScreenedItem && scenarioOverride === "AUTO") {
-        verdict = remoteScreenedItem.verdict;
-        setup = remoteScreenedItem.setup;
-      } else if (!liquidityPass) {
+      if (!liquidityPass) {
         verdict = "AVOID";
         setup = "Insufficient Liquidity";
-      } else if (isGoldenCross) {
+      } else if (isGoldenCrossBreakout) {
         verdict = "STRONG BUY";
         setup = "Golden Cross Breakout";
-      } else if (isPullback) {
+      } else if (isPullbackBounce) {
         verdict = "BUY";
         setup = "EMA 25 Pullback Bounce";
       } else if (uptrend) {
         verdict = "WATCH";
-        setup = "Uptrend (Awaiting Trigger)";
+        setup = "Uptrend (Wait Pullback)";
       }
 
       const entryMarkers = series.closes.map((c, i) => {
@@ -473,42 +362,19 @@
         const vr = series.volumes[i] / (series.avgVol20[i] || 1);
         const up = series.ema25[i] > series.ema50[i];
         const gc = up && (series.ema25[i - 1] <= series.ema50[i - 1] || (series.ema25[i] - series.ema50[i]) / series.ema50[i] <= 0.025) && c > series.ema25[i] && vr >= rules.gcVol;
-        const pb = up && (Math.abs(c - series.ema25[i]) / series.ema25[i] * 100 <= rules.pbTol) && c >= series.opens[i] && vr >= rules.pbVol;
+        const pb = up && ((Math.abs(c - series.ema25[i]) / series.ema25[i]) * 100 <= rules.pbTol) && c >= series.opens[i] && vr >= rules.pbVol;
         return (gc || pb) ? c : null;
       });
 
       const checklist = [
-        {
-          label: "1. Trend Alignment (EMA 25 > EMA 50)",
-          detail: `${stock.currency}${e25.toFixed(2)} vs ${stock.currency}${e50.toFixed(2)}`,
-          pass: uptrend
-        },
-        {
-          label: "2. Price Structure (Breakout or Bounce)",
-          detail: `Dist to EMA25: ${distToEma25Pct.toFixed(2)}% (Tol ≤ ${rules.pbTol.toFixed(2)}%)`,
-          pass: (recentGoldenCross && aboveEma25) || (uptrend && nearEma25 && greenCandle)
-        },
-        {
-          label: "3. Volume Surge Confirmation",
-          detail: `${volRatio.toFixed(2)}x (GC ≥ ${rules.gcVol.toFixed(2)}x | PB ≥ ${rules.pbVol.toFixed(2)}x)`,
-          pass: isGoldenCross || isPullback
-        },
-        {
-          label: "4. Minimum Liquidity Check",
-          detail: `${stock.currency}${(dailyValueTraded / 1e6).toFixed(1)}M vs ${stock.currency}${(minLiquidity / 1e6).toFixed(2)}M`,
-          pass: liquidityPass
-        }
+        { label: "Trend Alignment (EMA 25 > EMA 50)", detail: `EMA 25 (${stock.currency}${e25.toFixed(2)}) vs EMA 50 (${stock.currency}${e50.toFixed(2)})`, pass: uptrend },
+        { label: "Price Structure (Breakout or EMA 25 Bounce)", detail: isGoldenCrossBreakout ? "Close > EMA 25 on Golden Cross" : `Distance to EMA 25: ${distToEma25Pct.toFixed(2)}% (Tol ≤${rules.pbTol.toFixed(2)}%)`, pass: (recentGoldenCross && aboveEma25) || (uptrend && nearEma25 && greenCandle) },
+        { label: "Volume Confirmation Surge", detail: `Vol Ratio ${volRatio.toFixed(2)}x (GC ≥${rules.gcVol.toFixed(2)}x | PB ≥${rules.pbVol.toFixed(2)}x)`, pass: isGoldenCrossBreakout || isPullbackBounce },
+        { label: "Minimum Liquidity Threshold", detail: `${stock.currency}${(dailyValue / 1e6).toFixed(2)}M vs ${stock.currency}${(minLiq / 1e6).toFixed(2)}M min`, pass: liquidityPass }
       ];
 
-      return { close, prevClose, e25, e50, vol, avgVol, volRatio, dailyValueTraded, minLiquidity, liquidityPass, verdict, setup, entryMarkers, checklist };
+      return { close, prevClose, e25, e50, vol, avgVol, volRatio, dailyValue, minLiq, liquidityPass, techEntryRef, techCutOffRef, verdict, setup, entryMarkers, checklist };
     }
-
-    let loadedStocks = [...OFFLINE_FALLBACK_STOCKS];
-    let remoteScreenMap = {};
-    let feedSource = "offline-fallback";
-    let activeMarket = "ALL";
-    let activeTicker = "NVDA.US";
-    let scenarioOverride = "AUTO";
 
     const gcVolSlider = document.getElementById("gcVolSlider");
     const pbTolSlider = document.getElementById("pbTolSlider");
@@ -523,335 +389,361 @@
       };
     }
 
-    function formatRelativeAndExact(isoString) {
-      if (!isoString) return "";
-      const dt = new Date(isoString);
-      if (Number.isNaN(dt.getTime())) return "";
-      const diffMins = Math.max(0, Math.round((Date.now() - dt.getTime()) / 60000));
-      let rel = "just now";
-      if (diffMins >= 1 && diffMins < 60) rel = `${diffMins}m ago`;
-      else if (diffMins >= 60 && diffMins < 1440) rel = `${Math.floor(diffMins / 60)}h ${diffMins % 60}m ago`;
-      else if (diffMins >= 1440) rel = `${Math.floor(diffMins / 1440)}d ago`;
-
-      const formatted = dt.toLocaleString(undefined, {
-        month: "short",
-        day: "2-digit",
-        hour: "2-digit",
-        minute: "2-digit",
-        timeZoneName: "short"
-      });
-      return `${formatted} (${rel})`;
+    function verdictBadgeClasses(verdict) {
+      if (verdict === "STRONG BUY") return "bg-emerald-500/20 text-emerald-300 border border-emerald-500/40";
+      if (verdict === "BUY") return "bg-sky-500/20 text-sky-300 border border-sky-500/40";
+      if (verdict === "WATCH") return "bg-amber-500/20 text-amber-300 border border-amber-500/40";
+      return "bg-rose-500/20 text-rose-300 border border-rose-500/40";
     }
 
-    function resolveLatestTimestamp(payload) {
-      if (payload.generatedAt) return payload.generatedAt;
-      if (!Array.isArray(payload.stocks)) return null;
-      const timestamps = payload.stocks
-        .map(s => s.updatedAt || s.updated_at)
-        .filter(Boolean)
-        .map(ts => new Date(ts).getTime())
-        .filter(ms => !Number.isNaN(ms));
-      if (timestamps.length === 0) return null;
-      return new Date(Math.max(...timestamps)).toISOString();
+    function formatRelativeTimestamp(isoString) {
+      if (!isoString) return null;
+      const date = new Date(isoString);
+      if (Number.isNaN(date.getTime())) return null;
+      const diffMins = Math.max(0, Math.round((Date.now() - date.getTime()) / 60000));
+      let ago = "just now";
+      if (diffMins >= 1440) ago = `${Math.floor(diffMins / 1440)}d ago`;
+      else if (diffMins >= 60) ago = `${Math.floor(diffMins / 60)}h ${diffMins % 60}m ago`;
+      else if (diffMins >= 1) ago = `${diffMins}m ago`;
+
+      const formatted = date.toLocaleString(undefined, { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit", timeZoneName: "short" });
+      return `Last Updated: ${formatted} (${ago})`;
     }
 
-    function updateSourceBadge(source, cachedVia, message, latestIso) {
-      const badge = document.getElementById("dataSourceBadge");
-      const notice = document.getElementById("dataSourceNotice");
-      const tsBadge = document.getElementById("lastUpdatedBadge");
-      const tsText = document.getElementById("lastUpdatedText");
+    function updateLastUpdatedUI(isoString) {
+      const badge = document.getElementById("lastUpdatedBadge");
+      const text = document.getElementById("lastUpdatedText");
+      const label = formatRelativeTimestamp(isoString);
+      if (label) {
+        text.textContent = label;
+        badge.classList.remove("hidden");
+      } else {
+        badge.classList.add("hidden");
+      }
+    }
 
-      if (source === "live-eodhd") {
-        badge.textContent = cachedVia === "supabase" ? "Supabase Cache (Live EODHD)" : "Live EODHD Feed";
-        badge.className = "badge badge-live";
+    function updateFeedBadge(source, notice, generatedAt) {
+      const badge = document.getElementById("feedStatusBadge");
+      const noticeEl = document.getElementById("feedNoticeText");
+
+      if (source === "supabase-cache") {
+        badge.textContent = "SUPABASE CACHE (LIVE)";
+        badge.className = "px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wider rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/40";
+      } else if (source === "live-hybrid" || source === "live-eodhd") {
+        badge.textContent = "LIVE HYBRID FEED (EODHD + YAHOO)";
+        badge.className = "px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wider rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/40";
       } else if (source === "demo") {
-        badge.textContent = "Netlify Demo Feed";
-        badge.className = "badge badge-demo";
+        badge.textContent = "NETLIFY DEMO FEED";
+        badge.className = "px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wider rounded bg-amber-500/20 text-amber-300 border border-amber-500/40";
       } else {
-        badge.textContent = "Offline Local Fallback";
-        badge.className = "badge badge-offline";
+        badge.textContent = "OFFLINE LOCAL FALLBACK";
+        badge.className = "px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wider rounded bg-rose-500/20 text-rose-300 border border-rose-500/40";
       }
-
-      const formattedTs = formatRelativeAndExact(latestIso);
-      if (formattedTs) {
-        tsBadge.style.display = "inline-flex";
-        tsText.textContent = `Last Updated: ${formattedTs}`;
-      } else {
-        tsBadge.style.display = "none";
-      }
-
-      notice.textContent = message;
+      if (notice) noticeEl.textContent = notice;
+      updateLastUpdatedUI(generatedAt);
     }
 
-    async function syncFromNetlifyFunctions(forceLive = false) {
-      const rules = getRules();
-      const refreshBtn = document.getElementById("refreshBtn");
-      refreshBtn.disabled = true;
-      refreshBtn.textContent = "Syncing...";
+    function mergeApiStocksIntoCatalog(apiStocks, markAsCustom = false) {
+      apiStocks.forEach((apiItem) => {
+        const existingIdx = STOCK_CATALOG.findIndex((s) => s.ticker === apiItem.ticker);
+        const mapped = {
+          ticker: apiItem.ticker,
+          name: apiItem.name || apiItem.ticker,
+          market: apiItem.market || (apiItem.ticker.endsWith(".SI") ? "SGX" : apiItem.ticker.endsWith(".KL") ? "BURSA" : "US"),
+          currency: apiItem.currency || (apiItem.ticker.endsWith(".SI") ? "S$" : apiItem.ticker.endsWith(".KL") ? "RM" : "$"),
+          basePrice: apiItem.closes?.[apiItem.closes.length - 1] || 100,
+          dailyValueTraded: (apiItem.closes?.[apiItem.closes.length - 1] || 100) * (apiItem.volumes?.[apiItem.volumes.length - 1] || 1000000),
+          minLiquidity: MIN_LIQUIDITY_BY_MARKET[apiItem.market] || 500000,
+          defaultScenario: "GOLDEN_CROSS",
+          seed: apiItem.ticker.split("").reduce((acc, ch) => acc + ch.charCodeAt(0), 0),
+          liveCloses: apiItem.closes,
+                    liveVolumes: apiItem.volumes,
+          dataSource: apiItem.source || "live-hybrid",
+          updatedAt: apiItem.updatedAt || new Date().toISOString(),
+          isCustom: markAsCustom || (existingIdx >= 0 ? Boolean(STOCK_CATALOG[existingIdx].isCustom) : false)
+        };
+        if (existingIdx >= 0) STOCK_CATALOG[existingIdx] = { ...STOCK_CATALOG[existingIdx], ...mapped };
+        else STOCK_CATALOG.unshift(mapped);
+      });
+    }
 
-      try {
-        const endpoint = forceLive
-          ? `/.netlify/functions/get-stocks?market=ALL&live=1`
-          : `/.netlify/functions/get-stocks?market=ALL`;
-        const fetchOpts = forceLive ? { cache: "no-store" } : {};
-
-        const res = await fetch(endpoint, fetchOpts);
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        const payload = await res.json();
-        if (!payload.ok || !Array.isArray(payload.stocks) || payload.stocks.length === 0) {
-          throw new Error(payload.message || "Empty function response");
-        }
-
-        loadedStocks = payload.stocks.map((st, idx) => ({
-          ...st,
-          seed: 100 + idx * 19,
-          defaultScenario: idx % 3 === 0 ? "GOLDEN_CROSS" : idx % 3 === 1 ? "PULLBACK_BOUNCE" : "SIDEWAYS",
-          minLiquidity: DEFAULT_MIN_LIQUIDITY[st.market] || 500000
-        }));
-        feedSource = payload.source || "demo";
-
-        try {
-          const screenRes = await fetch(`/.netlify/functions/screen-stocks`, {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              stocks: loadedStocks,
-              ema25VolThreshold: rules.gcVol,
-              pullbackTolerancePct: rules.pbTol,
-              pullbackVolThreshold: rules.pbVol
-            })
-          });
-          if (screenRes.ok) {
-            const screenData = await screenRes.json();
-            remoteScreenMap = {};
-            (screenData.results || []).forEach(r => { remoteScreenMap[r.ticker] = r; });
-          }
-        } catch (_) {
-          remoteScreenMap = {};
-        }
-
-        const latestIso = resolveLatestTimestamp(payload);
-        updateSourceBadge(
-          feedSource,
-          payload.cachedVia,
-          payload.notice || "Connected to Netlify Functions.",
-          latestIso
-        );
-      } catch (err) {
-        loadedStocks = [...OFFLINE_FALLBACK_STOCKS];
-        remoteScreenMap = {};
-        feedSource = "offline-fallback";
-        updateSourceBadge(
-          "offline-fallback",
-          null,
-          `Netlify Functions unreachable (${err.message}). Running built-in offline proxy catalog.`,
-          null
-        );
-      } finally {
-        refreshBtn.disabled = false;
-        refreshBtn.textContent = "Reload Cache";
-      }
+    function deleteCustomTicker(ticker) {
+      STOCK_CATALOG = STOCK_CATALOG.filter(s => !(s.isCustom && s.ticker === ticker));
+      const saved = JSON.parse(localStorage.getItem(CUSTOM_STORAGE_KEY) || "[]").filter(t => t !== ticker);
+      localStorage.setItem(CUSTOM_STORAGE_KEY, JSON.stringify(saved));
+      if (activeTicker === ticker) activeTicker = STOCK_CATALOG[0].ticker;
       renderAll();
     }
 
-    function verdictBadgeClass(v) {
-      if (v === "STRONG BUY") return "badge badge-strong";
-      if (v === "BUY") return "badge badge-buy";
-      if (v === "WATCH") return "badge badge-watch";
-      return "badge badge-avoid";
-    }
+    document.getElementById("clearCustomBtn").addEventListener("click", () => {
+      STOCK_CATALOG = STOCK_CATALOG.filter(s => !s.isCustom);
+      localStorage.removeItem(CUSTOM_STORAGE_KEY);
+      if (!STOCK_CATALOG.some(s => s.ticker === activeTicker)) activeTicker = STOCK_CATALOG[0].ticker;
+      renderAll();
+    });
 
-    function drawCharts(stock, series, evalRes) {
-      drawPriceCanvas(document.getElementById("priceChart"), stock, series, evalRes);
-      drawVolumeCanvas(document.getElementById("volumeChart"), series, evalRes);
-    }
+    async function syncFromNetlifyFunctions(forceLive = false) {
+      const btn = document.getElementById("refreshFeedBtn");
+      btn.textContent = "Syncing...";
+      btn.disabled = true;
 
-    function drawPriceCanvas(canvas, stock, series, evalRes) {
-      const ctx = canvas.getContext("2d");
-      const W = canvas.width;
-      const H = canvas.height;
-      ctx.clearRect(0, 0, W, H);
+      try {
+        const customSaved = JSON.parse(localStorage.getItem(CUSTOM_STORAGE_KEY) || "[]");
+        const endpoint = forceLive ? "/.netlify/functions/get-stocks?market=ALL&live=1" : "/.netlify/functions/get-stocks?market=ALL";
+        const res = await fetch(endpoint, forceLive ? { cache: "no-store" } : undefined);
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const payload = await res.json();
 
-      const pad = { top: 18, right: 56, bottom: 24, left: 16 };
-      const plotW = W - pad.left - pad.right;
-      const plotH = H - pad.top - pad.bottom;
+        if (payload.ok && Array.isArray(payload.stocks) && payload.stocks.length > 0) {
+          mergeApiStocksIntoCatalog(payload.stocks, false);
+          updateFeedBadge(payload.source, payload.notice, payload.generatedAt);
+        }
 
-      const allVals = [...series.closes, ...series.ema25, ...series.ema50];
-      const minV = Math.min(...allVals) * 0.992;
-      const maxV = Math.max(...allVals) * 1.008;
-      const range = maxV - minV || 1;
-
-      const xAt = i => pad.left + (i / (series.closes.length - 1)) * plotW;
-      const yAt = v => pad.top + plotH - ((v - minV) / range) * plotH;
-
-      ctx.strokeStyle = "#1e293b";
-      ctx.fillStyle = "#94a3b8";
-      ctx.font = "11px sans-serif";
-      for (let g = 0; g <= 4; g++) {
-        const y = pad.top + (g / 4) * plotH;
-        const val = maxV - (g / 4) * range;
-        ctx.beginPath();
-        ctx.moveTo(pad.left, y);
-        ctx.lineTo(W - pad.right, y);
-        ctx.stroke();
-        ctx.fillText(`${stock.currency}${val.toFixed(2)}`, W - pad.right + 6, y + 4);
+        if (customSaved.length > 0) {
+          const customRes = await fetch(`/.netlify/functions/get-stocks?tickers=${encodeURIComponent(customSaved.join(","))}`);
+          if (customRes.ok) {
+            const customPayload = await customRes.json();
+            if (customPayload.ok && Array.isArray(customPayload.stocks)) {
+              mergeApiStocksIntoCatalog(customPayload.stocks, true);
+            }
+          }
+        }
+      } catch (err) {
+        updateFeedBadge("offline", `Offline proxy catalog active (${err.message}).`, null);
+      } finally {
+        btn.textContent = "Reload Cache";
+        btn.disabled = false;
+        renderAll();
       }
+    }
 
-      const drawLine = (arr, color, width, dash = []) => {
-        ctx.save();
-        ctx.strokeStyle = color;
-        ctx.lineWidth = width;
-        ctx.setLineDash(dash);
-        ctx.beginPath();
-        arr.forEach((v, i) => {
-          const x = xAt(i), y = yAt(v);
-          if (i === 0) ctx.moveTo(x, y);
-          else ctx.lineTo(x, y);
+    document.getElementById("addTickerForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const input = document.getElementById("customTickerInput");
+      const statusEl = document.getElementById("addTickerStatus");
+      const addBtn = document.getElementById("addTickerBtn");
+      const raw = input.value.trim().toUpperCase();
+      if (!raw) return;
+
+      addBtn.disabled = true;
+      addBtn.textContent = "Fetching...";
+      statusEl.classList.remove("hidden", "text-rose-400", "text-emerald-400");
+      statusEl.classList.add("text-slate-400");
+      statusEl.textContent = `Fetching 60-day bars for ${raw}...`;
+
+      try {
+        const marketHint = activeMarket === "ALL" ? "US" : activeMarket;
+        const res = await fetch(`/.netlify/functions/get-stocks?market=${marketHint}&tickers=${encodeURIComponent(raw)}&live=1`);
+        const payload = await res.json();
+        if (!res.ok || !payload.ok || !payload.stocks?.length) {
+          throw new Error(payload.error || "Could not load ticker");
+        }
+
+        mergeApiStocksIntoCatalog(payload.stocks, true);
+        const added = payload.stocks[0];
+        activeMarket = "ALL";
+        activeTicker = added.ticker;
+
+        document.querySelectorAll(".market-pill").forEach(b => {
+          b.classList.toggle("bg-sky-600", b.dataset.market === "ALL");
+          b.classList.toggle("text-white", b.dataset.market === "ALL");
+          b.classList.toggle("bg-slate-800", b.dataset.market !== "ALL");
+          b.classList.toggle("text-slate-300", b.dataset.market !== "ALL");
         });
-        ctx.stroke();
-        ctx.restore();
-      };
 
-      drawLine(series.ema50, "#fbbf24", 1.7, [5, 4]);
-      drawLine(series.ema25, "#38bdf8", 1.9);
-      drawLine(series.closes, "#f8fafc", 2.2);
+        const saved = JSON.parse(localStorage.getItem(CUSTOM_STORAGE_KEY) || "[]");
+        if (!saved.includes(added.ticker)) {
+          saved.push(added.ticker);
+          localStorage.setItem(CUSTOM_STORAGE_KEY, JSON.stringify(saved));
+        }
 
-      evalRes.entryMarkers.forEach((val, i) => {
-        if (val === null) return;
-        const x = xAt(i), y = yAt(val);
-        ctx.fillStyle = "#34d399";
-        ctx.beginPath();
-        ctx.moveTo(x, y - 6);
-        ctx.lineTo(x + 6, y);
-        ctx.lineTo(x, y + 6);
-        ctx.lineTo(x - 6, y);
-        ctx.closePath();
-        ctx.fill();
-      });
-    }
-
-    function drawVolumeCanvas(canvas, series, evalRes) {
-      const ctx = canvas.getContext("2d");
-      const W = canvas.width;
-      const H = canvas.height;
-      ctx.clearRect(0, 0, W, H);
-
-      const pad = { top: 12, right: 56, bottom: 20, left: 16 };
-      const plotW = W - pad.left - pad.right;
-      const plotH = H - pad.top - pad.bottom;
-
-      const maxVol = Math.max(...series.volumes, ...series.avgVol20) * 1.1 || 1;
-      const barW = Math.max(3, (plotW / series.volumes.length) * 0.68);
-      const xAt = i => pad.left + (i / (series.volumes.length - 1)) * plotW;
-      const yAt = v => pad.top + plotH - (v / maxVol) * plotH;
-
-      ctx.fillStyle = "#94a3b8";
-      ctx.font = "11px sans-serif";
-      ctx.fillText((maxVol / 1e6).toFixed(1) + "M", W - pad.right + 6, pad.top + 8);
-      ctx.fillText("0M", W - pad.right + 6, pad.top + plotH);
-
-      series.volumes.forEach((v, i) => {
-        const x = xAt(i) - barW / 2;
-        const y = yAt(v);
-        const h = pad.top + plotH - y;
-        if (evalRes.entryMarkers[i] !== null) ctx.fillStyle = "#34d399";
-        else if (series.closes[i] >= series.opens[i]) ctx.fillStyle = "rgba(56,189,248,0.65)";
-        else ctx.fillStyle = "rgba(244,63,94,0.65)";
-        ctx.fillRect(x, y, barW, h);
-      });
-
-      ctx.strokeStyle = "#fbbf24";
-      ctx.lineWidth = 1.6;
-      ctx.beginPath();
-      series.avgVol20.forEach((v, i) => {
-        const x = xAt(i), y = yAt(v);
-        if (i === 0) ctx.moveTo(x, y);
-        else ctx.lineTo(x, y);
-      });
-      ctx.stroke();
-    }
-
+        input.value = "";
+        statusEl.classList.replace("text-slate-400", "text-emerald-400");
+        statusEl.textContent = `Added ${added.ticker} (${added.source})`;
+        renderAll();
+      } catch (err) {
+        statusEl.classList.replace("text-slate-400", "text-rose-400");
+        statusEl.textContent = `Error: ${err.message}`;
+      } finally {
+        addBtn.disabled = false;
+        addBtn.textContent = "+ Add";
+      }
+    });
     function renderAll() {
       const rules = getRules();
       document.getElementById("gcVolVal").textContent = rules.gcVol.toFixed(2) + "x";
       document.getElementById("pbTolVal").textContent = rules.pbTol.toFixed(2) + "%";
       document.getElementById("pbVolVal").textContent = rules.pbVol.toFixed(2) + "x";
 
-      const filtered = loadedStocks.filter(s => activeMarket === "ALL" || s.market === activeMarket);
-      if (!filtered.some(s => s.ticker === activeTicker)) {
-        activeTicker = filtered[0].ticker;
+      const filteredStocks = STOCK_CATALOG.filter(s => activeMarket === "ALL" || s.market === activeMarket);
+      if (!filteredStocks.some(s => s.ticker === activeTicker)) {
+        activeTicker = filteredStocks[0].ticker;
       }
 
-      stockSelect.innerHTML = filtered.map(s =>
-        `<option value="${s.ticker}" ${s.ticker === activeTicker ? "selected" : ""}>${s.ticker} — ${s.name} (${s.market})</option>`
+      stockSelect.innerHTML = filteredStocks.map(s =>
+        `<option value="${s.ticker}" ${s.ticker === activeTicker ? "selected" : ""}>${s.ticker} — ${s.name} (${s.market})${s.isCustom ? " ★" : ""}</option>`
       ).join("");
 
-      const activeStock = filtered.find(s => s.ticker === activeTicker);
-      const series = buildIndicatorSeries(activeStock, scenarioOverride);
-      const evalRes = evaluateLocally(activeStock, series, rules, remoteScreenMap[activeStock.ticker]);
+      const activeStock = filteredStocks.find(s => s.ticker === activeTicker);
+      const series = generateSeries(activeStock, scenarioOverride);
+      const evalRes = evaluateStock(activeStock, series, rules);
 
-      const rowUpdated = formatRelativeAndExact(activeStock.updatedAt || activeStock.updated_at);
+      const snapshotNote = activeStock.updatedAt ? ` • Cached: ${new Date(activeStock.updatedAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}` : "";
       document.getElementById("stockMetaSub").textContent =
-        `Market: ${activeStock.market} • Currency: ${activeStock.currency}` +
-        (rowUpdated ? ` • Snapshot: ${rowUpdated}` : "");
+        `Market: ${activeStock.market} • Currency: ${activeStock.currency} • Source: ${series.mode}${snapshotNote}`;
 
-      const pct = ((evalRes.close - evalRes.prevClose) / evalRes.prevClose) * 100;
+      document.getElementById("kpiCloseLabel").textContent = series.isLiveFeed ? "Latest Close" : "Synthesized Close";
+      const pctChg = ((evalRes.close - evalRes.prevClose) / (evalRes.prevClose || 1)) * 100;
       document.getElementById("kpiClose").textContent = `${activeStock.currency}${evalRes.close.toFixed(2)}`;
-      document.getElementById("kpiDayChange").innerHTML = `<span class="${pct >= 0 ? "text-green" : "text-red"}">${pct >= 0 ? "+" : ""}${pct.toFixed(2)}%</span> vs prior session`;
+      document.getElementById("kpiDayChange").innerHTML = `<span class="${pctChg >= 0 ? "text-emerald-400" : "text-rose-400"}">${pctChg >= 0 ? "+" : ""}${pctChg.toFixed(2)}%</span> vs prior bar`;
 
-      const spread = ((evalRes.e25 - evalRes.e50) / evalRes.e50) * 100;
-      document.getElementById("kpiEmaSpread").innerHTML = `<span class="${spread >= 0 ? "text-green" : "text-red"}">${spread >= 0 ? "+" : ""}${spread.toFixed(2)}%</span>`;
-      document.getElementById("kpiEmaValues").textContent = `EMA25 ${activeStock.currency}${evalRes.e25.toFixed(2)} | EMA50 ${activeStock.currency}${evalRes.e50.toFixed(2)}`;
+      const spreadPct = ((evalRes.e25 - evalRes.e50) / (evalRes.e50 || 1)) * 100;
+      document.getElementById("kpiEmaSpread").innerHTML = `<span class="${spreadPct >= 0 ? "text-emerald-400" : "text-rose-400"}">${spreadPct >= 0 ? "+" : ""}${spreadPct.toFixed(2)}%</span>`;
+      document.getElementById("kpiEmaValues").textContent = `E25: ${activeStock.currency}${evalRes.e25.toFixed(2)} | E50: ${activeStock.currency}${evalRes.e50.toFixed(2)}`;
 
       document.getElementById("kpiVolRatio").textContent = `${evalRes.volRatio.toFixed(2)}x`;
       document.getElementById("kpiVolRaw").textContent = `${(evalRes.vol / 1e6).toFixed(2)}M vs ${(evalRes.avgVol / 1e6).toFixed(2)}M avg`;
 
       document.getElementById("kpiLiquidity").innerHTML = evalRes.liquidityPass
-        ? `<span class="text-green">PASS</span>`
-        : `<span class="text-red">FAIL</span>`;
-      document.getElementById("kpiLiquiditySub").textContent = `Min ${activeStock.currency}${(evalRes.minLiquidity / 1e6).toFixed(2)}M/day`;
+        ? `<span class="text-emerald-400">PASS</span>`
+        : `<span class="text-rose-400">FAIL</span>`;
+      document.getElementById("kpiLiquiditySub").textContent = `${activeStock.currency}${(evalRes.dailyValue / 1e6).toFixed(1)}M / day`;
 
-      const vBadge = document.getElementById("kpiVerdictBadge");
-      vBadge.textContent = evalRes.verdict;
-      vBadge.className = verdictBadgeClass(evalRes.verdict);
+      document.getElementById("kpiBuyPoint").textContent = `Entry: ${activeStock.currency}${evalRes.techEntryRef.toFixed(2)}`;
+      document.getElementById("kpiCutOff").textContent = `Cut-Off: ${activeStock.currency}${evalRes.techCutOffRef.toFixed(2)}`;
+
+      const badge = document.getElementById("kpiVerdictBadge");
+      badge.textContent = evalRes.verdict;
+      badge.className = `inline-block px-2.5 py-1 rounded-md text-sm font-bold ${verdictBadgeClasses(evalRes.verdict)}`;
       document.getElementById("kpiSetupLabel").textContent = evalRes.setup;
 
-      document.getElementById("ruleChecklist").innerHTML = evalRes.checklist.map(c => `
-        <div class="check-item">
+      document.getElementById("ruleChecklist").innerHTML = evalRes.checklist.map(item => `
+        <li class="flex items-start gap-2.5 p-2 rounded-lg bg-slate-950/70 border border-slate-800/80">
+          <span class="mt-0.5 px-1.5 py-0.5 rounded text-[10px] font-bold ${item.pass ? "bg-emerald-500/20 text-emerald-300" : "bg-rose-500/20 text-rose-300"}">
+            ${item.pass ? "PASS" : "FAIL"}
+          </span>
           <div>
-            <div style="font-weight:600;">${c.label}</div>
-            <div class="sub">${c.detail}</div>
+            <div class="font-semibold text-slate-200">${item.label}</div>
+            <div class="text-slate-400 text-[11px]">${item.detail}</div>
           </div>
-          <span class="${c.pass ? "check-pass" : "check-fail"}">${c.pass ? "PASS" : "FAIL"}</span>
-        </div>
+        </li>
       `).join("");
 
-      document.getElementById("chartHeaderTitle").textContent =
-        `${activeStock.ticker} (${activeStock.market}) — ${series.modeLabel}`;
-      drawCharts(activeStock, series, evalRes);
+      document.getElementById("chartHeaderTitle").textContent = `${activeStock.ticker} (${activeStock.market}) — ${series.mode}`;
+      renderCharts(activeStock, series, evalRes);
 
-      document.getElementById("tableCountBadge").textContent = `${filtered.length} securities`;
-      document.getElementById("compareTableBody").innerHTML = filtered.map(st => {
-        const sSeries = buildIndicatorSeries(st, st.ticker === activeTicker ? scenarioOverride : "AUTO");
-        const sEval = evaluateLocally(st, sSeries, rules, remoteScreenMap[st.ticker]);
+      const evaluatedRows = filteredStocks.map(st => {
+        const stSeries = generateSeries(st, st.ticker === activeTicker ? scenarioOverride : "AUTO");
+        const stEval = evaluateStock(st, stSeries, rules);
+        return { st, stEval };
+      }).filter(row => !buyOnlyFilter || row.stEval.verdict === "STRONG BUY" || row.stEval.verdict === "BUY");
+
+      document.getElementById("tableCountBadge").textContent = `Showing ${evaluatedRows.length} of ${filteredStocks.length}`;
+      document.getElementById("compareTableBody").innerHTML = evaluatedRows.map(({ st, stEval }) => {
+        const isSelected = st.ticker === activeTicker;
         return `
-          <tr class="watch-row ${st.ticker === activeTicker ? "selected" : ""}" data-ticker="${st.ticker}">
-            <td><strong>${st.ticker}</strong> <span class="sub">${st.name}</span></td>
-            <td>${st.market}</td>
-            <td>${st.currency}${sEval.close.toFixed(2)}</td>
-            <td>${sEval.volRatio.toFixed(2)}x</td>
-            <td class="${sEval.liquidityPass ? "text-green" : "text-red"}">${sEval.liquidityPass ? "PASS" : "FAIL"}</td>
-            <td>${sEval.setup}</td>
-            <td><span class="${verdictBadgeClass(sEval.verdict)}">${sEval.verdict}</span></td>
+          <tr data-ticker="${st.ticker}" class="cursor-pointer transition ${isSelected ? "bg-sky-950/50" : "hover:bg-slate-800/50"}">
+            <td class="py-2.5 px-4 font-bold text-white">
+              ${st.ticker}
+              ${st.isCustom ? `<span class="ml-1 px-1.5 py-0.5 text-[10px] rounded bg-purple-500/20 text-purple-300 border border-purple-500/40">CUSTOM</span>` : ""}
+              <span class="font-normal text-slate-400 ml-1">${st.name}</span>
+            </td>
+            <td class="py-2.5 px-4 text-slate-300">${st.market}</td>
+            <td class="py-2.5 px-4 text-right font-mono">${st.currency}${stEval.close.toFixed(2)}</td>
+            <td class="py-2.5 px-4 text-right font-mono text-emerald-300">${st.currency}${stEval.techEntryRef.toFixed(2)}</td>
+            <td class="py-2.5 px-4 text-right font-mono text-rose-300">${st.currency}${stEval.techCutOffRef.toFixed(2)}</td>
+            <td class="py-2.5 px-4 text-right font-mono">${stEval.volRatio.toFixed(2)}x</td>
+            <td class="py-2.5 px-4">
+              <span class="px-2 py-0.5 rounded text-[11px] font-semibold ${stEval.liquidityPass ? "bg-emerald-500/15 text-emerald-300" : "bg-rose-500/15 text-rose-300"}">
+                ${stEval.liquidityPass ? "PASS" : "FAIL"}
+              </span>
+            </td>
+            <td class="py-2.5 px-4">
+              <span class="px-2 py-0.5 rounded text-[11px] font-bold ${verdictBadgeClasses(stEval.verdict)}">${stEval.verdict}</span>
+            </td>
+            <td class="py-2.5 px-4 text-right">
+              ${st.isCustom
+                ? `<button data-delete-ticker="${st.ticker}" title="Delete custom ticker" class="px-2 py-0.5 rounded text-[11px] font-bold bg-rose-500/20 hover:bg-rose-500/40 text-rose-300 border border-rose-500/40">✕</button>`
+                : `<span class="text-[10px] text-slate-500">Default</span>`}
+            </td>
           </tr>
         `;
       }).join("");
+
+      const hasCustom = STOCK_CATALOG.some(s => s.isCustom);
+      document.getElementById("clearCustomBtn").classList.toggle("hidden", !hasCustom);
+    }
+
+    function renderCharts(stock, series, evalRes) {
+      const priceCtx = document.getElementById("priceChart").getContext("2d");
+      const volCtx = document.getElementById("volumeChart").getContext("2d");
+
+      if (priceChartInstance) priceChartInstance.destroy();
+      if (volumeChartInstance) volumeChartInstance.destroy();
+
+      const cutOffLine = series.closes.map(() => Number(evalRes.techCutOffRef.toFixed(2)));
+
+      priceChartInstance = new Chart(priceCtx, {
+        type: "line",
+        data: {
+          labels: series.labels,
+          datasets: [
+            { label: "Qualifying Entry", data: evalRes.entryMarkers, borderColor: "#34d399", backgroundColor: "#34d399", pointStyle: "rectRot", pointRadius: 6, pointHoverRadius: 8, showLine: false },
+            { label: "Close", data: series.closes, borderColor: "#f8fafc", backgroundColor: "rgba(248, 250, 252, 0.06)", borderWidth: 2, pointRadius: 0, fill: true, tension: 0.15 },
+            { label: "EMA 25", data: series.ema25, borderColor: "#38bdf8", borderWidth: 1.8, pointRadius: 0, tension: 0.2 },
+            { label: "EMA 50", data: series.ema50, borderColor: "#fbbf24", borderDash:, borderWidth: 1.8, pointRadius: 0, tension: 0.2 },
+            { label: "Cut-Off Ref", data: cutOffLine, borderColor: "#f43f5e", borderDash:, borderWidth: 1.3, pointRadius: 0 }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          interaction: { mode: "index", intersect: false },
+          plugins: {
+            legend: { display: false },
+            tooltip: { callbacks: { label: ctx => `${ctx.dataset.label}: ${stock.currency}${Number(ctx.parsed.y).toFixed(2)}` } }
+          },
+          scales: {
+            x: { ticks: { color: "#64748b", maxTicksLimit: 10 }, grid: { color: "rgba(51,65,85,0.25)" } },
+            y: { ticks: { color: "#94a3b8", callback: v => `${stock.currency}${Number(v).toFixed(2)}` }, grid: { color: "rgba(51,65,85,0.35)" } }
+          }
+        }
+      });
+
+      const barColors = series.volumes.map((v, i) => {
+        if (evalRes.entryMarkers[i] !== null) return "#34d399";
+        return series.closes[i] >= series.opens[i] ? "rgba(56, 189, 248, 0.65)" : "rgba(244, 63, 94, 0.65)";
+      });
+
+      volumeChartInstance = new Chart(volCtx, {
+        data: {
+          labels: series.labels,
+          datasets: [
+            { type: "line", label: "20D Avg Vol", data: series.avgVol20, borderColor: "#fbbf24", borderWidth: 1.5, pointRadius: 0, tension: 0.2 },
+            { type: "bar", label: "Volume", data: series.volumes, backgroundColor: barColors, borderRadius: 2 }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          interaction: { mode: "index", intersect: false },
+          plugins: { legend: { display: false } },
+          scales: {
+            x: { ticks: { color: "#64748b", maxTicksLimit: 10 }, grid: { display: false } },
+            y: { ticks: { color: "#94a3b8", callback: v => (v / 1e6).toFixed(1) + "M" }, grid: { color: "rgba(51,65,85,0.35)" } }
+          }
+        }
+      });
     }
 
     document.querySelectorAll(".market-pill").forEach(btn => {
       btn.addEventListener("click", () => {
-        document.querySelectorAll(".market-pill").forEach(b => b.classList.remove("active"));
-        btn.classList.add("active");
+        document.querySelectorAll(".market-pill").forEach(b => {
+          b.classList.remove("bg-sky-600", "text-white");
+          b.classList.add("bg-slate-800", "text-slate-300");
+        });
+        btn.classList.remove("bg-slate-800", "text-slate-300");
+        btn.classList.add("bg-sky-600", "text-white");
         activeMarket = btn.dataset.market;
         renderAll();
       });
@@ -859,8 +751,12 @@
 
     document.querySelectorAll(".scenario-btn").forEach(btn => {
       btn.addEventListener("click", () => {
-        document.querySelectorAll(".scenario-btn").forEach(b => b.classList.remove("active"));
-        btn.classList.add("active");
+        document.querySelectorAll(".scenario-btn").forEach(b => {
+          b.classList.remove("bg-sky-600", "text-white");
+          b.classList.add("bg-slate-800", "text-slate-300");
+        });
+        btn.classList.remove("bg-slate-800", "text-slate-300");
+        btn.classList.add("bg-sky-600", "text-white");
         scenarioOverride = btn.dataset.scenario;
         renderAll();
       });
@@ -871,7 +767,18 @@
       renderAll();
     });
 
+    document.getElementById("buyOnlyCheckbox").addEventListener("change", e => {
+      buyOnlyFilter = e.target.checked;
+      renderAll();
+    });
+
     document.getElementById("compareTableBody").addEventListener("click", e => {
+      const delBtn = e.target.closest("button[data-delete-ticker]");
+      if (delBtn) {
+        e.stopPropagation();
+        deleteCustomTicker(delBtn.dataset.deleteTicker);
+        return;
+      }
       const row = e.target.closest("tr[data-ticker]");
       if (!row) return;
       activeTicker = row.dataset.ticker;
@@ -882,12 +789,12 @@
 
     document.getElementById("resetRulesBtn").addEventListener("click", () => {
       gcVolSlider.value = "1.50";
-      pbTolSlider.value = "2.00";
+      pbTolSlider.value = "2.0";
       pbVolSlider.value = "1.20";
       renderAll();
     });
 
-    document.getElementById("refreshBtn").addEventListener("click", () => syncFromNetlifyFunctions(false));
+    document.getElementById("refreshFeedBtn").addEventListener("click", () => syncFromNetlifyFunctions(false));
 
     if ("serviceWorker" in navigator) {
       window.addEventListener("load", () => {
@@ -900,3 +807,4 @@
   </script>
 </body>
 </html>
+
