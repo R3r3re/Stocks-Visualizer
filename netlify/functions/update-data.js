@@ -21,38 +21,75 @@ const EXCHANGE_BATCHES = {
   ]
 };
 
+async function fetchFromEODHD(ticker, apiKey, fromDate) {
+  if (!apiKey) throw new Error("EODHD_API_KEY missing");
+  const endpoint = `https://eodhd.com/api/eod/${encodeURIComponent(ticker)}?api_token=${apiKey}&fmt=json&from=${fromDate}`;
+  const res = await fetch(endpoint);
+  if (!res.ok) throw new Error(`EODHD ${ticker}: HTTP ${res.status}`);
+  const bars = await res.json();
+  const recent = Array.isArray(bars) ? bars.slice(-60) : [];
+  if (recent.length < 25) throw new Error(`EODHD ${ticker}: insufficient bars (${recent.length})`);
+  return {
+    closes: recent.map((b) => Number(b.adjusted_close ?? b.close)),
+    volumes: recent.map((b) => Number(b.volume || 0))
+  };
+}
+
+async function fetchFromYahoo(ticker) {
+  const yahooSymbol = ticker.endsWith(".US") ? ticker.replace(/\.US$/, "") : ticker;
+  const endpoint = `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(yahooSymbol)}?range=4mo&interval=1d`;
+  const res = await fetch(endpoint, {
+    headers: {
+      "User-Agent": "Mozilla/5.0 (compatible; StockEntryVisualizer/1.0)"
+    }
+  });
+  if (!res.ok) throw new Error(`Yahoo ${yahooSymbol}: HTTP ${res.status}`);
+  const json = await res.json();
+  const quote = json?.chart?.result?.[0]?.indicators?.quote?.[0];
+  if (!quote || !Array.isArray(quote.close) || !Array.isArray(quote.volume)) {
+    throw new Error(`Yahoo ${yahooSymbol}: invalid chart payload`);
+  }
+
+  const paired = [];
+  for (let i = 0; i < quote.close.length; i++) {
+    const c = quote.close[i];
+    const v = quote.volume[i];
+    if (c !== null && c !== undefined && !Number.isNaN(Number(c))) {
+      paired.push({ close: Number(Number(c).toFixed(4)), volume: Number(v || 0) });
+    }
+  }
+
+  const recent = paired.slice(-60);
+  if (recent.length < 25) throw new Error(`Yahoo ${yahooSymbol}: insufficient bars (${recent.length})`);
+
+  return {
+    closes: recent.map((p) => p.close),
+    volumes: recent.map((p) => p.volume)
+  };
+}
+
 export default async () => {
   const startedAt = Date.now();
   const apiKey = process.env.EODHD_API_KEY;
   const supabaseUrl = process.env.SUPABASE_URL;
   const supabaseServiceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
 
-  if (!apiKey) {
-    console.log("[update-data] Skipped: EODHD_API_KEY is not configured.");
-    return new Response(JSON.stringify({ ok: true, mode: "demo-skipped" }), {
-      status: 200,
-      headers: { "Content-Type": "application/json" }
-    });
-  }
-
   const fromDate = new Date(Date.now() - 95 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
   const summary = { US: 0, SGX: 0, BURSA: 0, errors: [] };
   const rowsToUpsert = [];
 
-  // Process sequentially by exchange batch to respect free-tier rate limits & function timeout
   for (const [market, items] of Object.entries(EXCHANGE_BATCHES)) {
     const batchResults = await Promise.allSettled(
       items.map(async (item) => {
-        // Keep .SI for SGX (do not rewrite to .SG)
-        const eodTicker = item.ticker.replace(/\.SG$/, ".SI");
-        const endpoint = `https://eodhd.com/api/eod/${encodeURIComponent(eodTicker)}?api_token=${apiKey}&fmt=json&from=${fromDate}`;
-        const res = await fetch(endpoint);
-        if (!res.ok) throw new Error(`${eodTicker}: HTTP ${res.status}`);
-
-        const bars = await res.json();
-        const recent = Array.isArray(bars) ? bars.slice(-60) : [];
-        if (recent.length < 25) {
-          throw new Error(`${eodTicker}: insufficient bars (${recent.length})`);
+        let series;
+        if (market === "US" && apiKey) {
+          try {
+            series = await fetchFromEODHD(item.ticker, apiKey, fromDate);
+          } catch (err) {
+            series = await fetchFromYahoo(item.ticker);
+          }
+        } else {
+          series = await fetchFromYahoo(item.ticker);
         }
 
         return {
@@ -60,8 +97,8 @@ export default async () => {
           market,
           name: item.name,
           currency: item.currency,
-          closes: recent.map((b) => Number(b.adjusted_close ?? b.close)),
-          volumes: recent.map((b) => Number(b.volume || 0)),
+          closes: series.closes,
+          volumes: series.volumes,
           dividend_yield_pct: item.dividendYieldPct,
           updated_at: new Date().toISOString()
         };

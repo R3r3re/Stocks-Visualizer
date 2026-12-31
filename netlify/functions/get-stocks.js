@@ -48,6 +48,57 @@ function buildDemoPayload(list) {
   return list.map((item, idx) => buildSingleDemoStock(item, idx));
 }
 
+async function fetchFromEODHD(ticker, apiKey, fromDate) {
+  if (!apiKey) throw new Error("EODHD_API_KEY not configured");
+  const endpoint = `https://eodhd.com/api/eod/${encodeURIComponent(ticker)}?api_token=${apiKey}&fmt=json&from=${fromDate}`;
+  const res = await fetch(endpoint);
+  if (!res.ok) throw new Error(`EODHD error (${res.status}) for ${ticker}`);
+  const bars = await res.json();
+  const recent = Array.isArray(bars) ? bars.slice(-60) : [];
+  if (recent.length < 25) throw new Error(`Insufficient EODHD bars (${recent.length}) for ${ticker}`);
+  return {
+    source: "live-eodhd",
+    closes: recent.map((b) => Number(b.adjusted_close ?? b.close)),
+    volumes: recent.map((b) => Number(b.volume || 0))
+  };
+}
+
+async function fetchFromYahoo(ticker) {
+  // Yahoo uses plain symbol without .US for US stocks, and keeps .SI / .KL for SGX / Bursa
+  const yahooSymbol = ticker.endsWith(".US") ? ticker.replace(/\.US$/, "") : ticker;
+  const endpoint = `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(yahooSymbol)}?range=4mo&interval=1d`;
+  const res = await fetch(endpoint, {
+    headers: {
+      "User-Agent": "Mozilla/5.0 (compatible; StockEntryVisualizer/1.0)"
+    }
+  });
+  if (!res.ok) throw new Error(`Yahoo error (${res.status}) for ${yahooSymbol}`);
+  const json = await res.json();
+  const result = json?.chart?.result?.[0];
+  const quote = result?.indicators?.quote?.[0];
+  if (!quote || !Array.isArray(quote.close) || !Array.isArray(quote.volume)) {
+    throw new Error(`Invalid Yahoo chart payload for ${yahooSymbol}`);
+  }
+
+  const paired = [];
+  for (let i = 0; i < quote.close.length; i++) {
+    const c = quote.close[i];
+    const v = quote.volume[i];
+    if (c !== null && c !== undefined && !Number.isNaN(Number(c))) {
+      paired.push({ close: Number(Number(c).toFixed(4)), volume: Number(v || 0) });
+    }
+  }
+
+  const recent = paired.slice(-60);
+  if (recent.length < 25) throw new Error(`Insufficient Yahoo bars (${recent.length}) for ${yahooSymbol}`);
+
+  return {
+    source: "live-yahoo",
+    closes: recent.map((p) => p.close),
+    volumes: recent.map((p) => p.volume)
+  };
+}
+
 async function readFromSupabase(supabaseUrl, serviceKey, market, tickerFilterList) {
   const query = new URL(`${supabaseUrl}/rest/v1/market_snapshots`);
   query.searchParams.set("select", "ticker,market,name,currency,closes,volumes,dividend_yield_pct,updated_at");
@@ -123,7 +174,7 @@ export default async (req) => {
     });
   }
 
-  // 1. Primary Path: Read cached 60-day bars from Supabase (0 EODHD API calls)
+  // 1. Primary Path: Read cached 60-day bars from Supabase (0 external API calls)
   if (!forceLive && supabaseUrl && supabaseServiceKey) {
     try {
       const cachedStocks = await readFromSupabase(supabaseUrl, supabaseServiceKey, market, explicitTickers);
@@ -150,42 +201,28 @@ export default async (req) => {
     }
   }
 
-  // 2. Fallback Path: Clear demo payload if EODHD_API_KEY is not configured
-  if (!apiKey) {
-    return new Response(
-      JSON.stringify({
-        ok: true,
-        source: "demo",
-        generatedAt: new Date().toISOString(),
-        notice: "EODHD_API_KEY not configured; returning synthesized demo/proxy series.",
-        stocks: buildDemoPayload(targets)
-      }),
-      { status: 200, headers: CORS_HEADERS }
-    );
-  }
-
-  // 3. Direct EODHD Fetch with per-ticker resilience (.SI for SGX, .KL for Bursa, .US for US)
+  // 2. Hybrid Live Fetch: EODHD for US stocks, Yahoo Finance for SGX (.SI) & Bursa (.KL)
   const fromDate = new Date(Date.now() - 95 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
   const settled = await Promise.allSettled(
-    targets.map(async (item, idx) => {
-      const eodTicker = item.ticker.replace(/\.SG$/, ".SI");
-      const endpoint = `https://eodhd.com/api/eod/${encodeURIComponent(eodTicker)}?api_token=${apiKey}&fmt=json&from=${fromDate}`;
-      const res = await fetch(endpoint);
-      if (!res.ok) {
-        throw new Error(`EODHD error (${res.status}) for ${eodTicker}`);
+    targets.map(async (item) => {
+      let data;
+      if (item.market === "US" && apiKey) {
+        try {
+          data = await fetchFromEODHD(item.ticker, apiKey, fromDate);
+        } catch (eodErr) {
+          // Fallback to Yahoo if EODHD daily quota is hit
+          data = await fetchFromYahoo(item.ticker);
+        }
+      } else {
+        data = await fetchFromYahoo(item.ticker);
       }
-      const bars = await res.json();
-      const recent = Array.isArray(bars) ? bars.slice(-60) : [];
-      if (recent.length < 25) {
-        throw new Error(`Insufficient EOD bars (${recent.length}) for ${eodTicker}`);
-      }
+
       return {
         ...item,
-        source: "live-eodhd",
-        closes: recent.map((b) => Number(b.adjusted_close ?? b.close)),
-        volumes: recent.map((b) => Number(b.volume || 0)),
-        updatedAt: new Date().toISOString(),
-        _idx: idx
+        source: data.source,
+        closes: data.closes,
+        volumes: data.volumes,
+        updatedAt: new Date().toISOString()
       };
     })
   );
@@ -193,15 +230,14 @@ export default async (req) => {
   const warnings = [];
   const results = settled.map((entry, idx) => {
     if (entry.status === "fulfilled") {
-      const { _idx, ...clean } = entry.value;
-      return clean;
+      return entry.value;
     }
     warnings.push(entry.reason?.message || `Failed ${targets[idx].ticker}`);
     return buildSingleDemoStock(targets[idx], idx);
   });
 
-  const liveCount = results.filter((r) => r.source === "live-eodhd").length;
-  const overallSource = liveCount > 0 ? "live-eodhd" : "demo";
+  const liveCount = results.filter((r) => r.source !== "demo").length;
+  const overallSource = liveCount > 0 ? "live-hybrid" : "demo";
 
   return new Response(
     JSON.stringify({
@@ -209,8 +245,8 @@ export default async (req) => {
       source: overallSource,
       generatedAt: new Date().toISOString(),
       notice: warnings.length > 0
-        ? `Loaded ${liveCount}/${results.length} live tickers; fallback used for: ${warnings.join("; ")}`
-        : "Loaded live EODHD 60-day bars.",
+        ? `Loaded ${liveCount}/${results.length} live tickers (EODHD US + Yahoo SGX/Bursa); demo fallback for: ${warnings.join("; ")}`
+        : `Loaded ${liveCount}/${results.length} live tickers (EODHD US + Yahoo SGX/Bursa).`,
       warnings,
       stocks: results
     }),
