@@ -1,22 +1,25 @@
-// Scheduled daily market refresh (22:00 UTC Mon-Fri, after US close & ahead of SGX/Bursa open)
-// Fetches 60-day EOD OHLCV bars for 9 tickers (9 EODHD API calls/day, well within 20/day Free limit)
-// and upserts them into Supabase so get-stocks.js serves unlimited cached reads.
-
+// Inline schedule config (22:00 UTC Mon-Fri = 06:00 AM SGT Tue-Sat)
 export const config = {
   schedule: "0 22 * * 1-5"
 };
 
-const WATCHLIST = [
-  { ticker: "NVDA.US", eodTicker: "NVDA.US", market: "US", name: "NVIDIA Corp.", currency: "$", dividendYieldPct: 0.03 },
-  { ticker: "AAPL.US", eodTicker: "AAPL.US", market: "US", name: "Apple Inc.", currency: "$", dividendYieldPct: 0.44 },
-  { ticker: "MSFT.US", eodTicker: "MSFT.US", market: "US", name: "Microsoft Corp.", currency: "$", dividendYieldPct: 0.72 },
-  { ticker: "D05.SI", eodTicker: "D05.SG", market: "SGX", name: "DBS Group", currency: "S$", dividendYieldPct: 5.10 },
-  { ticker: "O39.SI", eodTicker: "O39.SG", market: "SGX", name: "OCBC Bank", currency: "S$", dividendYieldPct: 5.35 },
-  { ticker: "A17U.SI", eodTicker: "A17U.SG", market: "SGX", name: "CapitaLand Ascendas REIT", currency: "S$", dividendYieldPct: 5.65 },
-  { ticker: "1155.KL", eodTicker: "1155.KL", market: "BURSA", name: "Maybank", currency: "RM", dividendYieldPct: 5.80 },
-  { ticker: "5347.KL", eodTicker: "5347.KL", market: "BURSA", name: "Tenaga Nasional", currency: "RM", dividendYieldPct: 3.40 },
-  { ticker: "1295.KL", eodTicker: "1295.KL", market: "BURSA", name: "Public Bank", currency: "RM", dividendYieldPct: 4.30 }
-];
+const EXCHANGE_BATCHES = {
+  US: [
+    { ticker: "NVDA.US", name: "NVIDIA Corp.", currency: "$", dividendYieldPct: 0.03 },
+    { ticker: "AAPL.US", name: "Apple Inc.", currency: "$", dividendYieldPct: 0.44 },
+    { ticker: "MSFT.US", name: "Microsoft Corp.", currency: "$", dividendYieldPct: 0.72 }
+  ],
+  SGX: [
+    { ticker: "D05.SI", name: "DBS Group", currency: "S$", dividendYieldPct: 5.10 },
+    { ticker: "O39.SI", name: "OCBC Bank", currency: "S$", dividendYieldPct: 5.35 },
+    { ticker: "A17U.SI", name: "CapitaLand Ascendas REIT", currency: "S$", dividendYieldPct: 5.65 }
+  ],
+  BURSA: [
+    { ticker: "1155.KL", name: "Maybank", currency: "RM", dividendYieldPct: 5.80 },
+    { ticker: "5347.KL", name: "Tenaga Nasional", currency: "RM", dividendYieldPct: 3.40 },
+    { ticker: "1295.KL", name: "Public Bank", currency: "RM", dividendYieldPct: 4.45 }
+  ]
+};
 
 export default async () => {
   const startedAt = Date.now();
@@ -32,38 +35,34 @@ export default async () => {
     });
   }
 
-  // Fetch ~95 calendar days to guarantee at least 60 trading sessions
   const fromDate = new Date(Date.now() - 95 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
   const summary = { US: 0, SGX: 0, BURSA: 0, errors: [] };
   const rowsToUpsert = [];
 
-  // Process by exchange batch to stay within Netlify function execution limits
-  for (const market of ["US", "SGX", "BURSA"]) {
-    const batch = WATCHLIST.filter((item) => item.market === market);
+  // Process sequentially by exchange batch to respect free-tier rate limits & function timeout
+  for (const [market, items] of Object.entries(EXCHANGE_BATCHES)) {
     const batchResults = await Promise.allSettled(
-      batch.map(async (item) => {
-        const endpoint = `https://eodhd.com/api/eod/${encodeURIComponent(item.eodTicker)}?api_token=${apiKey}&fmt=json&from=${fromDate}`;
+      items.map(async (item) => {
+        // Keep .SI for SGX (do not rewrite to .SG)
+        const eodTicker = item.ticker.replace(/\.SG$/, ".SI");
+        const endpoint = `https://eodhd.com/api/eod/${encodeURIComponent(eodTicker)}?api_token=${apiKey}&fmt=json&from=${fromDate}`;
         const res = await fetch(endpoint);
-        if (!res.ok) throw new Error(`${item.eodTicker}: HTTP ${res.status}`);
+        if (!res.ok) throw new Error(`${eodTicker}: HTTP ${res.status}`);
 
         const bars = await res.json();
         const recent = Array.isArray(bars) ? bars.slice(-60) : [];
-        if (recent.length === 0) throw new Error(`${item.eodTicker}: Empty EOD response`);
-
-        const closes = recent.map((b) => Number(b.adjusted_close ?? b.close));
-        const volumes = recent.map((b) => Number(b.volume || 0));
+        if (recent.length < 25) {
+          throw new Error(`${eodTicker}: insufficient bars (${recent.length})`);
+        }
 
         return {
           ticker: item.ticker,
-          market: item.market,
+          market,
           name: item.name,
           currency: item.currency,
-          closes,
-          volumes,
-          latest_close: closes[closes.length - 1],
-          latest_volume: volumes[volumes.length - 1],
+          closes: recent.map((b) => Number(b.adjusted_close ?? b.close)),
+          volumes: recent.map((b) => Number(b.volume || 0)),
           dividend_yield_pct: item.dividendYieldPct,
-          source: "live-eodhd",
           updated_at: new Date().toISOString()
         };
       })
@@ -79,15 +78,15 @@ export default async () => {
     }
   }
 
-  let supabaseStatus = "skipped-no-env";
+  let supabaseStatus = "not-configured";
   if (supabaseUrl && supabaseServiceKey && rowsToUpsert.length > 0) {
-    const upsertRes = await fetch(`${supabaseUrl}/rest/v1/market_snapshots`, {
+    const upsertRes = await fetch(`${supabaseUrl}/rest/v1/market_snapshots?on_conflict=ticker`, {
       method: "POST",
       headers: {
         apikey: supabaseServiceKey,
         Authorization: `Bearer ${supabaseServiceKey}`,
         "Content-Type": "application/json",
-        Prefer: "resolution=merge-duplicates"
+        Prefer: "resolution=merge-duplicates,return=minimal"
       },
       body: JSON.stringify(rowsToUpsert)
     });
@@ -95,14 +94,14 @@ export default async () => {
     if (!upsertRes.ok) {
       const errText = await upsertRes.text();
       console.error("[update-data] Supabase upsert failed:", errText);
-      supabaseStatus = `error: ${upsertRes.status}`;
+      supabaseStatus = `error:${upsertRes.status}`;
     } else {
       supabaseStatus = "upserted";
     }
   }
 
   const elapsedMs = Date.now() - startedAt;
-  console.log(`[update-data] Done in ${elapsedMs}ms | Supabase: ${supabaseStatus}`, JSON.stringify(summary));
+  console.log(`[update-data] Completed in ${elapsedMs}ms`, JSON.stringify({ summary, supabaseStatus }));
 
   return new Response(
     JSON.stringify({

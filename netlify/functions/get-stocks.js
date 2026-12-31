@@ -1,8 +1,3 @@
-// Cache-first reader:
-// 1. Reads cached 60-day OHLCV rows from Supabase (0 EODHD API calls used!)
-// 2. If Supabase is empty/unconfigured and ?live=1 is passed (or fallback needed), queries EODHD directly
-// 3. Falls back cleanly to clearly labeled demo data if neither is configured
-
 const CORS_HEADERS = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Methods": "GET, OPTIONS",
@@ -11,15 +6,15 @@ const CORS_HEADERS = {
 };
 
 const DEFAULT_WATCHLIST = [
-  { ticker: "NVDA.US", market: "US", name: "NVIDIA Corp.", currency: "$", dividendYieldPct: 0.03 },
-  { ticker: "AAPL.US", market: "US", name: "Apple Inc.", currency: "$", dividendYieldPct: 0.44 },
-  { ticker: "MSFT.US", market: "US", name: "Microsoft Corp.", currency: "$", dividendYieldPct: 0.72 },
-  { ticker: "D05.SI", market: "SGX", name: "DBS Group", currency: "S$", dividendYieldPct: 5.10 },
-  { ticker: "O39.SI", market: "SGX", name: "OCBC Bank", currency: "S$", dividendYieldPct: 5.35 },
-  { ticker: "A17U.SI", market: "SGX", name: "CapitaLand Ascendas REIT", currency: "S$", dividendYieldPct: 5.65 },
-  { ticker: "1155.KL", market: "BURSA", name: "Maybank", currency: "RM", dividendYieldPct: 5.80 },
-  { ticker: "5347.KL", market: "BURSA", name: "Tenaga Nasional", currency: "RM", dividendYieldPct: 3.40 },
-  { ticker: "1295.KL", market: "BURSA", name: "Public Bank", currency: "RM", dividendYieldPct: 4.30 }
+  { ticker: "NVDA.US", market: "US", name: "NVIDIA Corp.", currency: "$" },
+  { ticker: "AAPL.US", market: "US", name: "Apple Inc.", currency: "$" },
+  { ticker: "MSFT.US", market: "US", name: "Microsoft Corp.", currency: "$" },
+  { ticker: "D05.SI", market: "SGX", name: "DBS Group", currency: "S$" },
+  { ticker: "O39.SI", market: "SGX", name: "OCBC Bank", currency: "S$" },
+  { ticker: "A17U.SI", market: "SGX", name: "CapitaLand Ascendas REIT", currency: "S$" },
+  { ticker: "1155.KL", market: "BURSA", name: "Maybank", currency: "RM" },
+  { ticker: "5347.KL", market: "BURSA", name: "Tenaga Nasional", currency: "RM" },
+  { ticker: "1295.KL", market: "BURSA", name: "Public Bank", currency: "RM" }
 ];
 
 function normalizeTicker(raw, marketHint = "US") {
@@ -31,27 +26,31 @@ function normalizeTicker(raw, marketHint = "US") {
   return `${upper}.US`;
 }
 
+function buildSingleDemoStock(item, idx = 0) {
+  const base = item.market === "US" ? 180 + idx * 45 : item.market === "SGX" ? 15 + idx * 5 : 8 + idx * 2;
+  const closes = Array.from({ length: 60 }, (_, d) =>
+    Number((base * (0.9 + (d / 60) * 0.14 + Math.sin(d / 4) * 0.01)).toFixed(2))
+  );
+  const volumes = Array.from({ length: 60 }, (_, d) =>
+    d === 59 ? 3200000 : 1800000 + (d % 5) * 90000
+  );
+  return {
+    ...item,
+    source: "demo",
+    closes,
+    volumes,
+    dividendYieldPct: item.market === "US" ? 0.65 : 4.85,
+    updatedAt: null
+  };
+}
+
 function buildDemoPayload(list) {
-  return list.map((item, idx) => {
-    const base = item.market === "US" ? 180 + idx * 45 : item.market === "SGX" ? 15 + idx * 5 : 8 + idx * 2;
-    const closes = Array.from({ length: 60 }, (_, d) =>
-      Number((base * (0.9 + (d / 60) * 0.14 + Math.sin(d / 4) * 0.01)).toFixed(2))
-    );
-    const volumes = Array.from({ length: 60 }, (_, d) =>
-      d === 59 ? 3200000 : 1800000 + (d % 5) * 90000
-    );
-    return {
-      ...item,
-      source: "demo",
-      closes,
-      volumes
-    };
-  });
+  return list.map((item, idx) => buildSingleDemoStock(item, idx));
 }
 
 async function readFromSupabase(supabaseUrl, serviceKey, market, tickerFilterList) {
   const query = new URL(`${supabaseUrl}/rest/v1/market_snapshots`);
-  query.searchParams.set("select", "ticker,market,name,currency,closes,volumes,dividend_yield_pct,source,updated_at");
+  query.searchParams.set("select", "ticker,market,name,currency,closes,volumes,dividend_yield_pct,updated_at");
   if (market !== "ALL") {
     query.searchParams.set("market", `eq.${market}`);
   }
@@ -62,12 +61,29 @@ async function readFromSupabase(supabaseUrl, serviceKey, market, tickerFilterLis
   const res = await fetch(query.toString(), {
     headers: {
       apikey: serviceKey,
-      Authorization: `Bearer ${serviceKey}`
+      Authorization: `Bearer ${serviceKey}`,
+      "Content-Type": "application/json"
     }
   });
-  if (!res.ok) throw new Error(`Supabase read HTTP ${res.status}`);
+
+  if (!res.ok) {
+    throw new Error(`Supabase read failed (${res.status})`);
+  }
+
   const rows = await res.json();
-  return Array.isArray(rows) ? rows : [];
+  if (!Array.isArray(rows) || rows.length === 0) return [];
+
+  return rows.map((r) => ({
+    ticker: r.ticker,
+    market: r.market,
+    name: r.name || r.ticker,
+    currency: r.currency || "$",
+    source: "supabase-cache",
+    closes: Array.isArray(r.closes) ? r.closes.map(Number) : [],
+    volumes: Array.isArray(r.volumes) ? r.volumes.map(Number) : [],
+    dividendYieldPct: Number(r.dividend_yield_pct || 0),
+    updatedAt: r.updated_at || null
+  }));
 }
 
 export default async (req) => {
@@ -91,106 +107,112 @@ export default async (req) => {
   const supabaseServiceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
 
   let targets = DEFAULT_WATCHLIST.filter((s) => market === "ALL" || s.market === market);
-  let normalizedCustomTickers = null;
+  let explicitTickers = null;
 
   if (tickersParam) {
-    normalizedCustomTickers = tickersParam
+    explicitTickers = tickersParam
       .split(",")
       .map((t) => t.trim())
       .filter(Boolean)
       .map((raw) => normalizeTicker(raw, market === "ALL" ? "US" : market));
 
-    targets = normalizedCustomTickers.map((ticker) => {
+    targets = explicitTickers.map((ticker) => {
       const inferredMarket = ticker.endsWith(".SI") ? "SGX" : ticker.endsWith(".KL") ? "BURSA" : "US";
       const currency = inferredMarket === "SGX" ? "S$" : inferredMarket === "BURSA" ? "RM" : "$";
-      return { ticker, market: inferredMarket, name: ticker, currency, dividendYieldPct: 0 };
+      return { ticker, market: inferredMarket, name: ticker, currency };
     });
   }
 
-  // 1. Primary Free-Tier Path: Read cached 60-day bars from Supabase (saves EODHD daily quota)
+  // 1. Primary Path: Read cached 60-day bars from Supabase (0 EODHD API calls)
   if (!forceLive && supabaseUrl && supabaseServiceKey) {
     try {
-      const cachedRows = await readFromSupabase(
-        supabaseUrl,
-        supabaseServiceKey,
-        market,
-        normalizedCustomTickers
-      );
-
-      if (cachedRows.length > 0) {
-        const formatted = cachedRows.map((r) => ({
-          ticker: r.ticker,
-          market: r.market,
-          name: r.name,
-          currency: r.currency,
-          closes: r.closes || [],
-          volumes: r.volumes || [],
-          dividendYieldPct: Number(r.dividend_yield_pct || 0),
-          source: "live-eodhd",
-          updatedAt: r.updated_at
-        }));
+      const cachedStocks = await readFromSupabase(supabaseUrl, supabaseServiceKey, market, explicitTickers);
+      if (cachedStocks.length > 0) {
+        const latestTimestamp = cachedStocks
+          .map((s) => s.updatedAt)
+          .filter(Boolean)
+          .sort()
+          .pop() || new Date().toISOString();
 
         return new Response(
           JSON.stringify({
             ok: true,
-            source: "live-eodhd",
-            cachedVia: "supabase",
-            notice: `Loaded ${formatted.length} cached EODHD snapshots from Supabase (0 daily API calls spent).`,
-            stocks: formatted
+            source: "supabase-cache",
+            generatedAt: latestTimestamp,
+            notice: "Served from Supabase daily snapshot cache (0 EODHD API calls used).",
+            stocks: cachedStocks
           }),
           { status: 200, headers: CORS_HEADERS }
         );
       }
     } catch (err) {
-      console.warn("[get-stocks] Supabase read fallback:", err.message);
+      console.warn("[get-stocks] Supabase cache read failed, falling back:", err.message);
     }
   }
 
-  // 2. Fallback if Supabase has no rows yet (or ?live=1 requested) and EODHD_API_KEY is set
-  if (apiKey) {
-    try {
-      const fromDate = new Date(Date.now() - 95 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
-      const results = await Promise.all(
-        targets.map(async (item) => {
-          const eodTicker = item.ticker.replace(/\.SI$/, ".SG");
-          const endpoint = `https://eodhd.com/api/eod/${encodeURIComponent(eodTicker)}?api_token=${apiKey}&fmt=json&from=${fromDate}`;
-          const res = await fetch(endpoint);
-          if (!res.ok) throw new Error(`EODHD error (${res.status}) for ${eodTicker}`);
-          const bars = await res.json();
-          const recent = Array.isArray(bars) ? bars.slice(-60) : [];
-          return {
-            ...item,
-            source: "live-eodhd",
-            closes: recent.map((b) => Number(b.adjusted_close ?? b.close)),
-            volumes: recent.map((b) => Number(b.volume || 0))
-          };
-        })
-      );
-
-      return new Response(
-        JSON.stringify({
-          ok: true,
-          source: "live-eodhd",
-          cachedVia: "direct-eodhd",
-          stocks: results
-        }),
-        { status: 200, headers: CORS_HEADERS }
-      );
-    } catch (err) {
-      return new Response(
-        JSON.stringify({ ok: false, error: err.message, source: "error" }),
-        { status: 502, headers: CORS_HEADERS }
-      );
-    }
+  // 2. Fallback Path: Clear demo payload if EODHD_API_KEY is not configured
+  if (!apiKey) {
+    return new Response(
+      JSON.stringify({
+        ok: true,
+        source: "demo",
+        generatedAt: new Date().toISOString(),
+        notice: "EODHD_API_KEY not configured; returning synthesized demo/proxy series.",
+        stocks: buildDemoPayload(targets)
+      }),
+      { status: 200, headers: CORS_HEADERS }
+    );
   }
 
-  // 3. Demo Fallback when neither Supabase nor EODHD_API_KEY is configured
+  // 3. Direct EODHD Fetch with per-ticker resilience (.SI for SGX, .KL for Bursa, .US for US)
+  const fromDate = new Date(Date.now() - 95 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+  const settled = await Promise.allSettled(
+    targets.map(async (item, idx) => {
+      const eodTicker = item.ticker.replace(/\.SG$/, ".SI");
+      const endpoint = `https://eodhd.com/api/eod/${encodeURIComponent(eodTicker)}?api_token=${apiKey}&fmt=json&from=${fromDate}`;
+      const res = await fetch(endpoint);
+      if (!res.ok) {
+        throw new Error(`EODHD error (${res.status}) for ${eodTicker}`);
+      }
+      const bars = await res.json();
+      const recent = Array.isArray(bars) ? bars.slice(-60) : [];
+      if (recent.length < 25) {
+        throw new Error(`Insufficient EOD bars (${recent.length}) for ${eodTicker}`);
+      }
+      return {
+        ...item,
+        source: "live-eodhd",
+        closes: recent.map((b) => Number(b.adjusted_close ?? b.close)),
+        volumes: recent.map((b) => Number(b.volume || 0)),
+        updatedAt: new Date().toISOString(),
+        _idx: idx
+      };
+    })
+  );
+
+  const warnings = [];
+  const results = settled.map((entry, idx) => {
+    if (entry.status === "fulfilled") {
+      const { _idx, ...clean } = entry.value;
+      return clean;
+    }
+    warnings.push(entry.reason?.message || `Failed ${targets[idx].ticker}`);
+    return buildSingleDemoStock(targets[idx], idx);
+  });
+
+  const liveCount = results.filter((r) => r.source === "live-eodhd").length;
+  const overallSource = liveCount > 0 ? "live-eodhd" : "demo";
+
   return new Response(
     JSON.stringify({
       ok: true,
-      source: "demo",
-      notice: "EODHD_API_KEY not configured; returning synthesized demo/proxy series.",
-      stocks: buildDemoPayload(targets)
+      source: overallSource,
+      generatedAt: new Date().toISOString(),
+      notice: warnings.length > 0
+        ? `Loaded ${liveCount}/${results.length} live tickers; fallback used for: ${warnings.join("; ")}`
+        : "Loaded live EODHD 60-day bars.",
+      warnings,
+      stocks: results
     }),
     { status: 200, headers: CORS_HEADERS }
   );
